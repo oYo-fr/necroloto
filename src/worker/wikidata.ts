@@ -5,12 +5,8 @@ const USER_AGENT = "necroloto-worker/0.1";
 
 export type Fetch = typeof fetch;
 
-export interface WikiPerson {
-  wikidataId: string;
-  name: string | null;
-  birthDate: IsoDate | null;
-  deathDate: IsoDate | null;
-}
+export type { WikiPerson } from "../shared/api.js";
+import type { WikiPerson } from "../shared/api.js";
 
 /** `https://fr.wikipedia.org/wiki/Jane_Doe` → `{ lang: "fr", title: "Jane Doe" }`. */
 export function parseWikipediaUrl(url: string): { lang: string; title: string } | null {

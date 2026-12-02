@@ -9,22 +9,27 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web",
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "deploy": "npm run web:build && wrangler deploy",
     "db:migrate:local": "wrangler d1 migrations apply necroloto --local",
     "db:migrate:remote": "wrangler d1 migrations apply necroloto --remote",
-    "telegram:setup": "node scripts/telegram-setup.mjs"
+    "telegram:setup": "node scripts/telegram-setup.mjs",
+    "web:dev": "vite web",
+    "web:build": "vite build web"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261201.1",
+    "@preact/preset-vite": "^2.10.6",
     "@types/node": "^24.19.4",
     "typescript": "^7.0.2",
+    "vite": "^8.4.0",
     "vitest": "^5.1.2",
     "wrangler": "^4.170.0"
   },
   "dependencies": {
     "grammy": "^1.48.0",
-    "hono": "^4.13.23"
+    "hono": "^4.13.23",
+    "preact": "^11.2.0"
   }
 }

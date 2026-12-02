@@ -12,6 +12,7 @@ import { displayName, verifyInitData, type TelegramUser } from "./auth.js";
 import * as db from "./db.js";
 import type { Deps } from "./deps.js";
 import type { Env } from "./env.js";
+import type { ApiErrorCode, GameResponse } from "../shared/api.js";
 import { buildGameState } from "./state.js";
 import { parseWikipediaUrl } from "./wikidata.js";
 
@@ -23,14 +24,10 @@ type AppEnv = {
 /** A membership check stays valid this long before Telegram is asked again. */
 const MEMBER_CACHE_MS = 24 * 3600 * 1000;
 
-export type ApiError =
-  | "unauthorized"
-  | "no_game"
-  | "not_a_member"
-  | "bad_request"
-  | "not_found"
-  | "duplicate_person"
-  | Extract<RuleCheck, { ok: false }>["error"];
+type ApiError = ApiErrorCode;
+// Fails to compile if an engine rule error is missing from the API contract.
+type Assert<T extends true> = T;
+export type RuleErrorsAreApiErrors = Assert<Extract<RuleCheck, { ok: false }>["error"] extends ApiError ? true : false>;
 
 const fail = (c: Context, error: ApiError, status: 400 | 401 | 403 | 404 | 409) =>
   c.json({ error }, status);
@@ -86,7 +83,7 @@ export function createApi(deps: Deps) {
   const currentGame = (c: Context<AppEnv>) =>
     db.getOrCreateGame(c.env.DB, c.var.chatId, Number(c.var.today.slice(0, 4)));
 
-  async function gameState(c: Context<AppEnv>, game: db.GameRow) {
+  async function gameState(c: Context<AppEnv>, game: db.GameRow): Promise<GameResponse> {
     const [people, bets, players] = await Promise.all([
       db.listPeople(c.env.DB, game.id),
       db.listBets(c.env.DB, game.id),

@@ -2,6 +2,11 @@ name = "necroloto"
 main = "src/worker/index.ts"
 compatibility_date = "2026-11-01"
 
+# Mini App files, built by `npm run web:build`. Paths that match no file (/api, the
+# webhook) go to the Worker.
+[assets]
+directory = "./web/dist"
+
 # Daily check of deaths on Wikidata, at 07:00 UTC (8 or 9 a.m. in Paris).
 [triggers]
 crons = ["0 7 * * *"]

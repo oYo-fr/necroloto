@@ -1,0 +1,108 @@
+/**
+ * Development only: serves /api from the real Worker code, on an in-memory database
+ * seeded with fictional players and people, so the Mini App runs outside Telegram.
+ *
+ * The page's query string picks the viewpoint: `?as=2` plays as another player,
+ * `?date=2027-03-01` moves the clock (launch phase by default).
+ */
+import { createHmac } from "node:crypto";
+import type { Plugin } from "vite";
+import type { Deps } from "../../src/worker/deps.js";
+import type { Env } from "../../src/worker/env.js";
+import { createApp } from "../../src/worker/index.js";
+import { lookupWikipedia } from "../../src/worker/wikidata.js";
+import { createTestD1 } from "../../test/helpers/d1.js";
+
+const TOKEN = "0:dev";
+const CHAT_ID = -1;
+const PLAYERS = ["Moi", "Camille", "Dominique", "Alex"];
+const DEFAULT_DATE = "2027-01-08";
+
+function initData(userId: number, nowMs: number): string {
+  const fields: Record<string, string> = {
+    auth_date: String(Math.floor(nowMs / 1000)),
+    start_param: String(CHAT_ID),
+    user: JSON.stringify({ id: userId, first_name: PLAYERS[userId - 1] ?? `Joueur ${userId}` }),
+  };
+  const check = Object.keys(fields).sort().map((k) => `${k}=${fields[k]}`).join("\n");
+  const secret = createHmac("sha256", "WebAppData").update(TOKEN).digest();
+  const hash = createHmac("sha256", secret).update(check).digest("hex");
+  return new URLSearchParams({ ...fields, hash }).toString();
+}
+
+export function mockApi(): Plugin {
+  let now = new Date(`${DEFAULT_DATE}T12:00:00Z`);
+  const env: Env = {
+    DB: createTestD1(),
+    TELEGRAM_BOT_TOKEN: TOKEN,
+    TELEGRAM_WEBHOOK_SECRET: "dev",
+    BOT_USERNAME: "dev_bot",
+    MINI_APP_NAME: "app",
+    TIME_ZONE: "Europe/Paris",
+  };
+  const deps: Deps = {
+    now: () => now,
+    isChatMember: async () => true,
+    lookupWikipedia: (url) => lookupWikipedia(url),
+    fetchDeathDates: async () => new Map(),
+    sendMessage: async () => {},
+  };
+  const app = createApp(deps);
+
+  const call = (userId: number, method: string, path: string, body?: unknown) =>
+    app.fetch(
+      new Request(`http://dev/api${path}`, {
+        method,
+        headers: { Authorization: `tma ${initData(userId, now.getTime())}`, "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }),
+      env,
+    );
+
+  async function seed() {
+    const people: [string, string][] = [
+      ["Augustine Centenaire", "1925-04-02"],
+      ["Bernard Vieilleroche", "1931-11-20"],
+      ["Colette Increvable", "1938-07-14"],
+      ["Désiré Fragile", "1947-02-09"],
+      ["Edmond Casse-Cou", "1960-09-30"],
+      ["Fanny Imprudente", "1982-05-17"],
+    ];
+    for (const [name, birthDate] of people) await call(1, "POST", "/people", { name, birthDate });
+    const bets: [number, number, number][] = [
+      [2, 1, 5], [2, 4, 10], [2, 6, 2],
+      [3, 1, 8], [3, 2, 8], [3, 3, 4],
+      [4, 4, 6], [4, 5, 6], [4, 1, 3],
+      [1, 2, 4],
+    ];
+    for (const [user, person, stake] of bets) await call(user, "PUT", `/bets/${person}`, { stake });
+    await call(1, "POST", "/people/2/death", { deathDate: "2027-01-05" });
+  }
+  const seeded = seed();
+
+  return {
+    name: "necroloto-mock-api",
+    configureServer(server) {
+      server.middlewares.use("/api", async (req, res) => {
+        await seeded;
+        const page = new URL(req.headers.referer ?? "http://dev/");
+        now = new Date(`${page.searchParams.get("date") ?? DEFAULT_DATE}T12:00:00Z`);
+        const userId = Number(page.searchParams.get("as") ?? 1);
+
+        const chunks: Buffer[] = [];
+        for await (const chunk of req) chunks.push(chunk as Buffer);
+        const response = await app.fetch(
+          new Request(`http://dev/api${req.url}`, {
+            method: req.method,
+            headers: { Authorization: `tma ${initData(userId, now.getTime())}`, "Content-Type": "application/json" },
+            body: chunks.length ? Buffer.concat(chunks) : undefined,
+          }),
+          env,
+        );
+        res.statusCode = response.status;
+        res.setHeader("Content-Type", response.headers.get("Content-Type") ?? "application/json");
+        res.end(Buffer.from(await response.arrayBuffer()));
+      });
+    },
+  };
+}

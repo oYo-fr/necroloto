@@ -68,17 +68,25 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   `auth.ts` (signature `initData`), `db.ts` (requêtes D1), `state.ts` (état d'une partie
   calculé par le moteur). Tout appel extérieur passe par `deps.ts`, remplacé par des faux
   dans les tests.
+- `src/shared/api.ts` : contrat de l'API (types seulement), partagé par le Worker et la Mini App.
+- `web/` : la Mini App (Vite + Preact), construite dans `web/dist` et servie par le Worker
+  (`[assets]` dans `wrangler.toml`). Couleurs reprises du thème Telegram.
+  `npm run web:dev` la lance hors de Telegram sur une fausse API (`web/dev/mock-api.ts` : le
+  vrai code du Worker sur une base en mémoire, avec des données fictives) ; `?as=2` change de
+  joueur, `?date=2027-03-01` change de date.
 - `migrations/` : schéma D1. Une partie = un groupe Telegram (`chat_id`) et une année.
 - La Mini App désigne la partie par `startapp=<chat_id>` (signé dans `initData`) ; le Worker
   vérifie l'appartenance au groupe avec `getChatMember`, en cache 24 h.
 - Tests du Worker sous Node, avec un faux D1 sur `node:sqlite` (`test/helpers/d1.ts`) :
   `@cloudflare/vitest-pool-workers` ne supporte pas encore vitest 5.
 - Déploiement : [docs/deploiement.md](docs/deploiement.md). Worker en ligne sur
-  `https://necroloto.yoann-diguet.workers.dev`, bot `@necrolobot`.
+  `https://necroloto.yoann-diguet.workers.dev`, bot `@necrolobot`, Mini App
+  `https://t.me/necrolobot/app` (nom court `app`).
 - Le conteneur définit `TELEGRAM_*` et `CLOUDFLARE_*` vides : pour wrangler, charger `.env`
   avec `set -a && . ./.env && set +a` (`node --env-file` ne remplace pas une variable déjà
   définie).
-- Commandes : `npm test`, `npm run typecheck`, `npm run dev`, `npm run deploy`.
+- Commandes : `npm test`, `npm run typecheck` (Worker et Mini App), `npm run web:dev`,
+  `npm run deploy` (construit la Mini App puis déploie).
 
 ## Particularités connues de l'Excel (non reproduites)
 

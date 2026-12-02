@@ -1,6 +1,7 @@
 import { computeGame, phaseOn, refDate, type IsoDate } from "../engine/index.js";
 import { gameConfig, toPerson, type GameRow, type PersonRow, type PlayerRow } from "./db.js";
 import type { Bet } from "../engine/index.js";
+import type { GameState } from "../shared/api.js";
 
 /** Everything the Mini App shows for a game, computed by the engine. */
 export function buildGameState(
@@ -9,7 +10,7 @@ export function buildGameState(
   bets: Bet[],
   players: PlayerRow[],
   today: IsoDate,
-) {
+): GameState {
   const config = gameConfig(game);
   const phase = phaseOn(config, today);
   // A player is a member of the group with at least one bet.
@@ -60,4 +61,4 @@ export function buildGameState(
   };
 }
 
-export type GameState = ReturnType<typeof buildGameState>;
+export type { GameState };

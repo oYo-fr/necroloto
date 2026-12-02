@@ -1,15 +1,15 @@
 # Déploiement
 
 Tout tourne dans un seul Worker Cloudflare (offre gratuite) : le webhook du bot, l'API de la
-Mini App et, plus tard, ses fichiers statiques. Les données sont dans une base D1.
+Mini App et ses fichiers statiques. Les données sont dans une base D1.
 
 ## Une seule fois
 
 1. **Bot Telegram.** Avec [@BotFather](https://t.me/BotFather) :
    - `/newbot` → noter le token dans `.env` (`TELEGRAM_BOT_TOKEN`) ;
-   - `/newapp` → créer la Mini App, avec pour URL celle du Worker (étape 4). Son nom court
-     (par exemple `app`) et le nom du bot (sans @) vont dans `wrangler.toml`
-     (`MINI_APP_NAME`, `BOT_USERNAME`).
+   - `/newapp` → créer la Mini App, avec pour URL celle du Worker (étape 4) et pour image
+     `assets/botfather-640x360.png`. Son nom court (par exemple `app`) et le nom du bot
+     (sans @) vont dans `wrangler.toml` (`MINI_APP_NAME`, `BOT_USERNAME`).
 2. **Secret du webhook.** Générer une valeur aléatoire et la mettre dans `.env`
    (`TELEGRAM_WEBHOOK_SECRET`) :
    ```sh
@@ -39,12 +39,23 @@ Mini App et, plus tard, ses fichiers statiques. Les données sont dans une base 
 
 ## Ensuite
 
-- Déployer : `npm test && npm run typecheck && npm run deploy`.
+- Déployer : `npm test && npm run typecheck && npm run deploy` (construit aussi la Mini App).
+  Les nouveaux fichiers peuvent mettre quelques secondes à être servis.
 - Nouvelle migration : ajouter `migrations/000N_nom.sql`, puis `npm run db:migrate:remote`.
 
 ## En local
 
-Copier `.dev.vars.example` en `.dev.vars`, puis :
+Pour travailler sur l'interface, sans Telegram ni Cloudflare :
+
+```sh
+npm run web:dev
+```
+
+La Mini App tourne alors sur une fausse API, avec le vrai code du Worker et des données
+fictives. `?as=2` dans l'URL change de joueur, `?date=2027-03-01` change de date (et donc de
+phase).
+
+Pour lancer le Worker lui-même, copier `.dev.vars.example` en `.dev.vars`, puis :
 
 ```sh
 npm run db:migrate:local
@@ -60,6 +71,7 @@ le cron et l'authentification.
 | Route | Rôle |
 |---|---|
 | `POST /telegram/webhook` | Mises à jour du bot, authentifiées par `TELEGRAM_WEBHOOK_SECRET`. |
+| `/` | Mini App (fichiers de `web/dist`). |
 | `/api/*` | API de la Mini App, authentifiée par la signature `initData` de Telegram. |
 | `GET /health` | Vérification que le Worker répond. |
 | Cron quotidien (7 h UTC) | Cherche les décès sur Wikidata (P570) et les annonce dans le groupe. |
