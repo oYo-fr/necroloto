@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
+import { Portrait } from "./portrait";
 import type { ComponentChildren } from "preact";
 import type { GameResponse, PersonView } from "../../src/shared/api";
 import { fmtDate, fmtPoints } from "./format";
@@ -36,6 +37,7 @@ export function DeathPopup(props: { state: GameResponse; step: DeathStep; onClos
         birthDate={death.birthDate}
         deathDate={death.deathDate}
         intro={death.wikiIntro}
+        image={death.wikiImage}
         wikiUrl={death.wikiUrl}
         lead={NOBODY}
         onClose={onClose}
@@ -169,6 +171,7 @@ function DeathNotice(props: { state: GameResponse; person: PersonView; onClose()
       birthDate={person.birthDate}
       deathDate={person.deathDate!}
       intro={person.wikiIntro}
+      image={person.wikiImage}
       wikiUrl={person.wikiUrl}
       lead={winners.length === 0 ? NOBODY : undefined}
       onClose={onClose}
@@ -198,18 +201,24 @@ function Notice(props: {
   birthDate: string | null;
   deathDate: string;
   intro: string | null;
+  image: string | null;
   wikiUrl: string | null;
   lead?: string;
   onClose(): void;
   children: ComponentChildren;
 }) {
   const { birthDate, deathDate, wikiUrl } = props;
+  const [photo, setPhoto] = useState(props.image);
   return (
     <div class="popup-overlay" onClick={props.onClose}>
-      <div class="popup notice" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <div class="candle" aria-hidden="true">
-          🕯️
-        </div>
+      <div class={photo ? "popup notice with-photo" : "popup notice"} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        {photo ? (
+          <Portrait src={photo} alt={props.name} onError={() => setPhoto(null)} />
+        ) : (
+          <div class="candle" aria-hidden="true">
+            🕯️
+          </div>
+        )}
         <h2>{props.name} nous a quittés</h2>
         {props.lead && <p class="lead">{props.lead}</p>}
         <p class="hint">

@@ -616,3 +616,62 @@ button:disabled {
   background: none;
   text-align: left;
 }
+
+/* --- Portrait of the dead, and its full-screen view ------------------------ */
+
+.notice.with-photo {
+  margin-top: 70px;
+}
+.portrait {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  margin: -100px auto 18px;
+}
+.portrait-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 4px solid var(--section);
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--bg);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  cursor: zoom-in;
+}
+.portrait-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.portrait-candle {
+  position: absolute;
+  left: 50%;
+  bottom: -16px;
+  transform: translateX(-50%);
+  font-size: 34px;
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.6));
+  animation: flicker 1.6s ease-in-out infinite;
+}
+.zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 0);
+  transition: background 0.4s ease;
+  cursor: zoom-out;
+}
+.zoom.big {
+  background: rgb(0 0 0 / 0.92);
+}
+.zoom img {
+  border-radius: 6px;
+  object-fit: cover;
+  transition:
+    transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+    clip-path 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}

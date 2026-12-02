@@ -29,6 +29,8 @@ export interface PersonView {
   deadInGame: boolean;
   /** First paragraph of the Wikipedia article, fetched when the death was recorded. */
   wikiIntro: string | null;
+  /** Main picture of the Wikipedia article, fetched with the intro. */
+  wikiImage: string | null;
 }
 
 /** Recent death of someone who was not in the list, announced by a member. */
@@ -39,6 +41,7 @@ export interface ExternalDeathView {
   deathDate: string;
   wikiUrl: string;
   wikiIntro: string | null;
+  wikiImage: string | null;
   announcedBy: string;
 }
 

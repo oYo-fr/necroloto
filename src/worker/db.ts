@@ -19,6 +19,7 @@ export interface PersonRow {
   added_by: number;
   death_recorded_at: number | null;
   wiki_intro: string | null;
+  wiki_image: string | null;
 }
 
 export interface PlayerRow {
@@ -340,8 +341,8 @@ export async function setAnnounceThread(db: D1Database, chatId: number, threadId
     .run();
 }
 
-export async function setWikiIntro(db: D1Database, personId: number, intro: string) {
-  await db.prepare("UPDATE people SET wiki_intro = ?2 WHERE id = ?1").bind(personId, intro).run();
+export async function setWikiSummary(db: D1Database, personId: number, intro: string | null, image: string | null) {
+  await db.prepare("UPDATE people SET wiki_intro = ?2, wiki_image = ?3 WHERE id = ?1").bind(personId, intro, image).run();
 }
 
 // --- Deaths of people outside the list -------------------------------------
@@ -355,6 +356,7 @@ export interface ExternalDeathRow {
   wiki_url: string;
   wikidata_id: string;
   wiki_intro: string | null;
+  wiki_image: string | null;
   announced_by: number;
   announced_by_name: string;
   recorded_at: number;
@@ -380,9 +382,9 @@ export async function insertExternalDeath(db: D1Database, row: Omit<ExternalDeat
   const inserted = await db
     .prepare(
       `INSERT INTO external_deaths
-         (game_id, name, birth_date, death_date, wiki_url, wikidata_id, wiki_intro, announced_by,
-          announced_by_name, recorded_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) RETURNING id`,
+         (game_id, name, birth_date, death_date, wiki_url, wikidata_id, wiki_intro, wiki_image,
+          announced_by, announced_by_name, recorded_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11) RETURNING id`,
     )
     .bind(
       row.game_id,
@@ -392,6 +394,7 @@ export async function insertExternalDeath(db: D1Database, row: Omit<ExternalDeat
       row.wiki_url,
       row.wikidata_id,
       row.wiki_intro,
+      row.wiki_image,
       row.announced_by,
       row.announced_by_name,
       row.recorded_at,

@@ -151,6 +151,7 @@ export function createApi(deps: Deps) {
       deathDate: d.death_date,
       wikiUrl: d.wiki_url,
       wikiIntro: d.wiki_intro,
+      wikiImage: d.wiki_image,
       announcedBy: d.announced_by_name,
     }));
     const unseenExternalDeaths = external.filter((d) => !seenExternal.has(d.id)).map((d) => d.id);
@@ -260,12 +261,12 @@ export function createApi(deps: Deps) {
     return c.json(await gameState(c));
   });
 
-  /** First paragraph of a Wikipedia article; a missing intro never blocks a death. */
-  async function introOf(url: string): Promise<string | null> {
+  /** First paragraph and picture of a Wikipedia article; missing ones never block a death. */
+  async function summaryOf(url: string) {
     try {
-      return (await deps.fetchIntros([url])).get(url) ?? null;
+      return (await deps.fetchSummaries([url])).get(url) ?? null;
     } catch (err) {
-      console.error("Could not fetch the Wikipedia intro", err);
+      console.error("Could not fetch the Wikipedia summary", err);
       return null;
     }
   }
@@ -311,6 +312,7 @@ export function createApi(deps: Deps) {
       return fail(c, "invalid_date", 409);
     }
 
+    const summary = await summaryOf(url);
     const death = {
       game_id: g.id,
       name: wiki.name ?? page.title,
@@ -318,7 +320,8 @@ export function createApi(deps: Deps) {
       death_date: deathDate,
       wiki_url: url,
       wikidata_id: wiki.wikidataId,
-      wiki_intro: await introOf(url),
+      wiki_intro: summary?.intro ?? null,
+      wiki_image: summary?.image ?? null,
       announced_by: c.var.user.id,
       announced_by_name: displayName(c.var.user),
       recorded_at: deps.now().getTime(),

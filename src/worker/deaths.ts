@@ -33,7 +33,7 @@ export async function recordDeaths(
   }
 
   if (paid.length > 0) {
-    await saveIntros(env, deps, paid);
+    await saveSummaries(env, deps, paid);
     const [people, bets, players] = await Promise.all([
       db.listPeople(env.DB, game.id),
       db.listBets(env.DB, game.id),
@@ -51,17 +51,17 @@ export async function recordDeaths(
   return texts.length;
 }
 
-/** Stores the Wikipedia intro of the people who just died, in one batch, for the announcements. */
-async function saveIntros(env: Env, deps: Deps, people: db.PersonRow[]) {
+/** Stores the Wikipedia intro and picture of the people who just died, in one batch. */
+async function saveSummaries(env: Env, deps: Deps, people: db.PersonRow[]) {
   const urls = [...new Set(people.filter((p) => p.wiki_url).map((p) => p.wiki_url!))];
   if (urls.length === 0) return;
   try {
-    const intros = await deps.fetchIntros(urls);
+    const summaries = await deps.fetchSummaries(urls);
     for (const person of people) {
-      const intro = person.wiki_url && intros.get(person.wiki_url);
-      if (intro) await db.setWikiIntro(env.DB, person.id, intro);
+      const summary = person.wiki_url ? summaries.get(person.wiki_url) : undefined;
+      if (summary) await db.setWikiSummary(env.DB, person.id, summary.intro, summary.image);
     }
   } catch (err) {
-    console.error("Could not fetch Wikipedia intros", err);
+    console.error("Could not fetch Wikipedia summaries", err);
   }
 }

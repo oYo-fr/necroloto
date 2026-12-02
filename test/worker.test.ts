@@ -145,7 +145,8 @@ describe("worker", () => {
               : null,
     lookupWikipediaMany: async (urls) =>
       new Map(urls.map((u) => [u, u.endsWith("/Cadet") ? { wikidataId: "Q5", name: "Cadet", birthDate: null, deathDate: null } : null])),
-    fetchIntros: async (urls) => new Map(urls.map((u) => [u, `Intro de ${u.split("/").pop()}.`])),
+    fetchSummaries: async (urls) =>
+      new Map(urls.map((u) => [u, { intro: `Intro de ${u.split("/").pop()}.`, image: `${u}.jpg` }])),
     fetchDeathDates: async (ids) => new Map([...wikidataDeaths].filter(([id]) => ids.includes(id))),
     sendMessage: async (_token, chatId, text, threadId, button) => void sent.push({ chatId, text, threadId, button }),
   };
@@ -417,6 +418,7 @@ describe("worker", () => {
         deathDate: "2027-04-30",
         wikiUrl: "https://fr.wikipedia.org/wiki/Hors_liste",
         wikiIntro: "Intro de Hors_liste.",
+        wikiImage: "https://fr.wikipedia.org/wiki/Hors_liste.jpg",
         announcedBy: "Joueur 1",
       },
     ]);

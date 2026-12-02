@@ -30,7 +30,8 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   que celui trouvé par le cron (`src/worker/deaths.ts`) : notification au groupe et dans la Mini App.
 - Décès hors liste : annoncé depuis la Mini App (bouton 🕯️, lien Wikipédia, décès des 60 derniers
   jours) ; message au groupe « X nous a quittés / Personne ne l'avait celui-ci. ». Les annonces
-  de décès citent le premier paragraphe de Wikipédia et un lien vers l'article.
+  de décès citent le premier paragraphe de Wikipédia et un lien vers l'article ; dans la Mini App,
+  la photo de l'article (si elle existe) s'affiche en avatar rond, agrandi en plein écran au toucher.
 - Monnaies du jeu : les mises en « 💀 » (ex. « 20 💀 »), les gains en « 👼 » ; plus de « points ».
 - Du 1er au 15 janvier à minuit (Paris), compte à rebours dans le groupe ; texte imposé :
   « Ne soyez pas en Petretard sur votre Nécroloto ! Il vous reste x jours pour dépenser vos 💀
