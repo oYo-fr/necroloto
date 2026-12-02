@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { GameResponse, GamesResponse, Phase } from "../../src/shared/api";
 import { api, errorMessage, gameApi, type GameApi } from "./api";
+import { AnnounceDeathButton } from "./announce-death";
 import { DeathPopup, deathSteps, type DeathStep } from "./death-popups";
 import { fmtDate } from "./format";
 import { MyBetsTab } from "./my-bets";
@@ -63,17 +64,31 @@ export function App() {
   // Announces the deaths this member has not seen yet, once per death.
   useEffect(() => {
     if (!state) return;
-    const fresh = state.me.unseenDeaths.filter((id) => !queued.current.has(`${state.game.year}:${id}`));
-    if (fresh.length === 0) return;
-    fresh.forEach((id) => queued.current.add(`${state.game.year}:${id}`));
-    setPopups((queue) => [...queue, ...deathSteps(state, fresh)]);
+    const isNew = (key: string) => !queued.current.has(`${state.game.year}:${key}`);
+    const fresh = state.me.unseenDeaths.filter((id) => isNew(`p${id}`));
+    const freshExternal = state.me.unseenExternalDeaths.filter((id) => isNew(`x${id}`));
+    if (fresh.length === 0 && freshExternal.length === 0) return;
+    fresh.forEach((id) => queued.current.add(`${state.game.year}:p${id}`));
+    freshExternal.forEach((id) => queued.current.add(`${state.game.year}:x${id}`));
+    setPopups((queue) => [
+      ...queue,
+      ...deathSteps(state, fresh),
+      ...freshExternal.map((deathId) => ({ kind: "external" as const, deathId })),
+    ]);
   }, [state]);
 
   function closePopup() {
     const [step, ...rest] = popups;
     setPopups(rest);
-    // The death window ends the announcement of a death: remember it was seen.
-    if (step && step.kind === "death") game?.markDeathsSeen([step.personId]).catch(() => {});
+    // The last window of a death's announcement: remember it was seen.
+    if (step?.kind === "death") game?.markDeathsSeen({ personIds: [step.personId] }).catch(() => {});
+    if (step?.kind === "external") game?.markDeathsSeen({ externalIds: [step.deathId] }).catch(() => {});
+  }
+
+  /** After announcing a death outside the list, shows the announcement as the group sees it. */
+  function announced(next: GameResponse) {
+    const latest = next.externalDeaths.reduce((a, b) => (b.id > a.id ? b : a));
+    setPopups((queue) => [...queue, { kind: "external", deathId: latest.id }]);
   }
 
   useEffect(() => {
@@ -152,9 +167,10 @@ export function App() {
           <footer class="footer">Âges et NecroScores au {fmtDate(state.game.refDate)}.</footer>
         </>
       )}
+      {state && <AnnounceDeathButton actions={actions} onAnnounced={announced} />}
       {state && popups[0] && (
         <DeathPopup
-          key={`${popups[0].kind}-${popups[0].personId}-${popups.length}`}
+          key={`${popups[0].kind}-${popups[0].kind === "external" ? popups[0].deathId : popups[0].personId}-${popups.length}`}
           state={state}
           step={popups[0]}
           onClose={closePopup}

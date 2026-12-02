@@ -46,6 +46,7 @@ export function buildGameState(
         odds: s.odds,
         betCount: s.betCount,
         deadInGame: s.deadInGame,
+        wikiIntro: row.wiki_intro,
       };
     }),
     bets: betResults.map((b) => ({

@@ -246,7 +246,7 @@ function DeathEditor(props: { person: PersonView; state: GameResponse; actions: 
       <p class="hint">
         {props.state.game.phase === "before"
           ? `Un décès avant le 1er janvier retire cette People de la partie ${props.state.game.year} et rend les mises.`
-          : "Le bot vérifie aussi chaque jour les décès sur Wikidata."}
+          : "Le bot vérifie aussi régulièrement les décès sur Wikidata."}
       </p>
       <div class="row end">
         <button type="button" class="link" onClick={props.onDone}>

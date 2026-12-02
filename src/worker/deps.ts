@@ -1,6 +1,6 @@
 import type { IsoDate } from "../engine/index.js";
 import { isChatMember } from "./telegram.js";
-import { fetchDeathDates, lookupWikipedia, lookupWikipediaMany, type WikiPerson } from "./wikidata.js";
+import { fetchDeathDates, fetchIntros, lookupWikipedia, lookupWikipediaMany, type WikiPerson } from "./wikidata.js";
 
 /** Button under a message that opens a link (the Mini App, in groups). */
 export interface LinkButton {
@@ -15,6 +15,8 @@ export interface Deps {
   lookupWikipedia(url: string): Promise<WikiPerson | null>;
   lookupWikipediaMany(urls: string[]): Promise<Map<string, WikiPerson | null>>;
   fetchDeathDates(wikidataIds: string[]): Promise<Map<string, IsoDate>>;
+  /** First paragraph of Wikipedia articles, by link. */
+  fetchIntros(urls: string[]): Promise<Map<string, string>>;
   /** Sends to a forum topic when threadId is given, else to the General topic. */
   sendMessage(botToken: string, chatId: number, text: string, threadId?: number, button?: LinkButton): Promise<void>;
 }
@@ -25,6 +27,7 @@ export const liveDeps: Deps = {
   lookupWikipedia: (url) => lookupWikipedia(url),
   lookupWikipediaMany: (urls) => lookupWikipediaMany(urls),
   fetchDeathDates: (ids) => fetchDeathDates(ids),
+  fetchIntros: (urls) => fetchIntros(urls),
   async sendMessage(botToken, chatId, text, threadId, button) {
     const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: "POST",
@@ -34,6 +37,8 @@ export const liveDeps: Deps = {
         message_thread_id: threadId,
         text,
         parse_mode: "HTML",
+        // The message already quotes Wikipedia: no preview card under it.
+        link_preview_options: { is_disabled: true },
         reply_markup: button && { inline_keyboard: [[button]] },
       }),
     });

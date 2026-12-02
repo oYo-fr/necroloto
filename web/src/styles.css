@@ -33,7 +33,7 @@ input {
 .app {
   max-width: 640px;
   margin: 0 auto;
-  padding: 12px 12px calc(24px + env(safe-area-inset-bottom));
+  padding: 12px 12px calc(88px + env(safe-area-inset-bottom)); /* room for the candle button */
 }
 
 .screen-message {
@@ -362,7 +362,7 @@ button:disabled {
   left: 12px;
   right: 12px;
   bottom: calc(16px + env(safe-area-inset-bottom));
-  z-index: 10;
+  z-index: 30; /* above the windows */
   max-width: 616px;
   margin: 0 auto;
   padding: 12px 14px;
@@ -568,4 +568,51 @@ button:disabled {
 @media (prefers-reduced-motion: reduce) {
   .popup-overlay *, .popup-overlay { animation: none !important; }
   .rain { display: none; }
+}
+
+.notice .lead {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+.notice .intro {
+  max-height: 30vh;
+  overflow-y: auto;
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: left;
+}
+.notice .wiki-link {
+  margin: 4px 0 0;
+  text-align: right;
+  font-size: 14px;
+}
+.notice .wiki-link a {
+  color: var(--link);
+  text-decoration: none;
+}
+
+/* --- Announcing a death outside the list ---------------------------------- */
+
+.fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 15;
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  font-size: 26px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+}
+.fab:active {
+  transform: scale(0.94);
+}
+.popup form.editor {
+  margin: 12px 0 0;
+  padding: 0;
+  background: none;
+  text-align: left;
 }

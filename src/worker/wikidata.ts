@@ -151,3 +151,62 @@ export async function fetchDeathDates(ids: string[], fetchFn: Fetch = fetch): Pr
   }
   return deaths;
 }
+
+/** Longest intro kept: a paragraph, not the whole article. */
+const INTRO_MAX = 600;
+
+/**
+ * First paragraph of each Wikipedia article, as plain text; links whose article has no
+ * intro are left out. Wikipedia gives at most 20 extracts per call.
+ */
+export async function fetchIntros(urls: string[], fetchFn: Fetch = fetch): Promise<Map<string, string>> {
+  const intros = new Map<string, string>();
+  const pages = urls.map((url) => ({ url, page: parseWikipediaUrl(url) })).filter((p) => p.page !== null);
+  const langs = new Set(pages.map((p) => p.page!.lang));
+  for (const lang of langs) {
+    const titles = [...new Set(pages.filter((p) => p.page!.lang === lang).map((p) => p.page!.title))];
+    for (let i = 0; i < titles.length; i += 20) {
+      const chunk = titles.slice(i, i + 20);
+      const data: {
+        query?: {
+          normalized?: { from: string; to: string }[];
+          redirects?: { from: string; to: string }[];
+          pages?: Record<string, { title: string; extract?: string }>;
+        };
+      } = await getJson(
+        fetchFn,
+        `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&redirects=1` +
+          `&prop=extracts&exintro=1&explaintext=1&exlimit=20&titles=${chunk.map(encodeURIComponent).join("|")}`,
+      );
+      const follow = (list: { from: string; to: string }[] | undefined, title: string) =>
+        list?.find((n) => n.from === title)?.to ?? title;
+      const byTitle = new Map(Object.values(data.query?.pages ?? {}).map((p) => [p.title, p.extract]));
+      for (const { url, page } of pages.filter((p) => p.page!.lang === lang && chunk.includes(p.page!.title))) {
+        const extract = byTitle.get(follow(data.query?.redirects, follow(data.query?.normalized, page!.title)));
+        const intro = firstParagraph(extract ?? "");
+        if (intro) intros.set(url, intro);
+      }
+    }
+  }
+  return intros;
+}
+
+/** First non-empty paragraph, cut at a sentence end if it is too long. */
+export function firstParagraph(text: string): string | null {
+  const paragraph = text
+    .split("\n")
+    .map((p) =>
+      p
+        // Plain-text extracts leave holes where pronunciations and notes were.
+        .replace(/\(\s*[,;]?\s*\)/g, "")
+        .replace(/\s+([,.;)])/g, "$1")
+        .replace(/\s{2,}/g, " ")
+        .trim(),
+    )
+    .find((p) => p.length > 0);
+  if (!paragraph) return null;
+  if (paragraph.length <= INTRO_MAX) return paragraph;
+  const cut = paragraph.slice(0, INTRO_MAX);
+  const end = cut.lastIndexOf(". ");
+  return end > INTRO_MAX / 2 ? cut.slice(0, end + 1) : `${cut.trimEnd()}…`;
+}

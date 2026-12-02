@@ -1,4 +1,4 @@
-import type { IsoDate, Phase } from "../engine/index.js";
+import { ageAt, type IsoDate, type Phase } from "../engine/index.js";
 import type { GameState } from "./state.js";
 
 /** Escapes text for Telegram's HTML parse mode. */
@@ -37,6 +37,14 @@ export function rankingText(state: GameState): string {
   return [title, ...lines].join("\n");
 }
 
+/** Wikipedia's first paragraph in italics, then a link to the article. */
+function wikiLines(intro: string | null, url: string | null): string[] {
+  return [
+    ...(intro ? [`<i>${html(intro)}</i>`] : []),
+    ...(url ? [`<a href="${html(url).replace(/"/g, "&quot;")}">Wikipédia ↗</a>`] : []),
+  ];
+}
+
 /** Announces a death to the group, with what each bet on that person pays. */
 export function deathText(state: GameState, personId: number): string {
   const person = state.people.find((p) => p.id === personId)!;
@@ -45,9 +53,31 @@ export function deathText(state: GameState, personId: number): string {
     .filter((b) => b.personId === personId && b.gain > 0)
     .sort((a, b) => b.gain - a.gain)
     .map((b) => `• ${html(b.playerName)} : +${formatPoints(b.gain)} 👼`);
-  if (winners.length === 0) return `${head}\nPersonne n'avait parié dessus.`;
+  const about = [head, ...wikiLines(person.wikiIntro, person.wikiUrl)].join("\n");
+  if (winners.length === 0) return `${about}\n\nPersonne n'avait parié dessus.`;
   const note = state.game.open ? "\n(Gains provisoires : les cotes sont figées le 15 janvier.)" : "";
-  return [head, ...winners].join("\n") + note;
+  return `${about}\n\n${winners.join("\n")}${note}`;
+}
+
+/** Death of someone outside the list, announced by a member from the Mini App. */
+export function externalDeathText(death: {
+  name: string;
+  birth_date: IsoDate | null;
+  death_date: IsoDate;
+  wiki_url: string;
+  wiki_intro: string | null;
+  announced_by_name: string;
+}): string {
+  const age = death.birth_date ? `, à ${ageAt(death.birth_date, death.death_date)} ans` : "";
+  return [
+    `🕯️ <b>${html(death.name)} nous a quittés</b>`,
+    "Personne ne l'avait celui-ci.",
+    "",
+    `Le ${formatDate(death.death_date)}${age}.`,
+    ...wikiLines(death.wiki_intro, death.wiki_url),
+    "",
+    `Signalé par ${html(death.announced_by_name)}.`,
+  ].join("\n");
 }
 
 /** A person died before their game started: they leave it and the stakes come back. */

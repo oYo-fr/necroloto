@@ -18,6 +18,7 @@ export interface PersonRow {
   wikidata_id: string | null;
   added_by: number;
   death_recorded_at: number | null;
+  wiki_intro: string | null;
 }
 
 export interface PlayerRow {
@@ -337,4 +338,81 @@ export async function setAnnounceThread(db: D1Database, chatId: number, threadId
     )
     .bind(chatId, threadId ?? null)
     .run();
+}
+
+export async function setWikiIntro(db: D1Database, personId: number, intro: string) {
+  await db.prepare("UPDATE people SET wiki_intro = ?2 WHERE id = ?1").bind(personId, intro).run();
+}
+
+// --- Deaths of people outside the list -------------------------------------
+
+export interface ExternalDeathRow {
+  id: number;
+  game_id: number;
+  name: string;
+  birth_date: IsoDate | null;
+  death_date: IsoDate;
+  wiki_url: string;
+  wikidata_id: string;
+  wiki_intro: string | null;
+  announced_by: number;
+  announced_by_name: string;
+  recorded_at: number;
+}
+
+/** External deaths of the game recorded since `sinceMs`, oldest death first. */
+export async function listExternalDeaths(db: D1Database, gameId: number, sinceMs: number): Promise<ExternalDeathRow[]> {
+  const { results } = await db
+    .prepare("SELECT * FROM external_deaths WHERE game_id = ?1 AND recorded_at >= ?2 ORDER BY death_date, id")
+    .bind(gameId, sinceMs)
+    .all<ExternalDeathRow>();
+  return results;
+}
+
+export async function findExternalDeath(db: D1Database, gameId: number, wikidataId: string) {
+  return db
+    .prepare("SELECT id FROM external_deaths WHERE game_id = ?1 AND wikidata_id = ?2")
+    .bind(gameId, wikidataId)
+    .first<{ id: number }>();
+}
+
+export async function insertExternalDeath(db: D1Database, row: Omit<ExternalDeathRow, "id">): Promise<number> {
+  const inserted = await db
+    .prepare(
+      `INSERT INTO external_deaths
+         (game_id, name, birth_date, death_date, wiki_url, wikidata_id, wiki_intro, announced_by,
+          announced_by_name, recorded_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) RETURNING id`,
+    )
+    .bind(
+      row.game_id,
+      row.name,
+      row.birth_date,
+      row.death_date,
+      row.wiki_url,
+      row.wikidata_id,
+      row.wiki_intro,
+      row.announced_by,
+      row.announced_by_name,
+      row.recorded_at,
+    )
+    .first<{ id: number }>();
+  return inserted!.id;
+}
+
+export async function listSeenExternalDeaths(db: D1Database, gameId: number, userId: number): Promise<Set<number>> {
+  const { results } = await db
+    .prepare("SELECT death_id FROM external_deaths_seen WHERE game_id = ?1 AND user_id = ?2")
+    .bind(gameId, userId)
+    .all<{ death_id: number }>();
+  return new Set(results.map((r) => r.death_id));
+}
+
+export async function markExternalDeathsSeen(db: D1Database, gameId: number, userId: number, ids: number[]) {
+  if (ids.length === 0) return;
+  const insert = db.prepare(
+    `INSERT OR IGNORE INTO external_deaths_seen (game_id, user_id, death_id)
+     SELECT ?1, ?2, id FROM external_deaths WHERE id = ?3 AND game_id = ?1`,
+  );
+  await db.batch(ids.map((id) => insert.bind(gameId, userId, id)));
 }

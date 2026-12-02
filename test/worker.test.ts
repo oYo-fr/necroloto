@@ -8,7 +8,7 @@ import type { Env } from "../src/worker/env.js";
 import { setAnnounceThread } from "../src/worker/db.js";
 import { createApp } from "../src/worker/index.js";
 import type { GameResponse } from "../src/shared/api.js";
-import { claimDate, lookupWikipediaMany, parseWikipediaUrl } from "../src/worker/wikidata.js";
+import { claimDate, firstParagraph, lookupWikipediaMany, parseWikipediaUrl } from "../src/worker/wikidata.js";
 import { createTestD1 } from "./helpers/d1.js";
 
 const BOT_TOKEN = "123456:test-token";
@@ -52,6 +52,16 @@ describe("initData", () => {
 });
 
 describe("wikidata parsing", () => {
+  it("keeps the first paragraph of a Wikipedia intro, without the holes of removed notes", () => {
+    expect(firstParagraph("\nJean Dujardin ( ), né le 19 juin 1972 , est un acteur.\nDeuxième paragraphe.")).toBe(
+      "Jean Dujardin, né le 19 juin 1972, est un acteur.",
+    );
+    const long = "Une phrase assez longue pour remplir. ".repeat(30);
+    expect(firstParagraph(long)!.length).toBeLessThanOrEqual(600);
+    expect(firstParagraph(long)!.endsWith(".")).toBe(true);
+    expect(firstParagraph("  \n ")).toBeNull();
+  });
+
   it("reads Wikipedia links", () => {
     expect(parseWikipediaUrl("https://fr.wikipedia.org/wiki/Jean_Dupont_(acteur)")).toEqual({
       lang: "fr",
@@ -128,9 +138,14 @@ describe("worker", () => {
         ? { wikidataId: "Q1", name: "Doyenne", birthDate: "1930-03-01", deathDate: null }
         : url.endsWith("/Deja_morte")
           ? { wikidataId: "Q9", name: "Déjà morte", birthDate: "1930-03-01", deathDate: "2026-12-01" }
-          : null,
+          : url.endsWith("/Hors_liste")
+            ? { wikidataId: "Q7", name: "Hors Liste", birthDate: "1940-02-01", deathDate: "2027-04-30" }
+            : url.endsWith("/Pas_encore")
+              ? { wikidataId: "Q8", name: "Pas Encore", birthDate: null, deathDate: null }
+              : null,
     lookupWikipediaMany: async (urls) =>
       new Map(urls.map((u) => [u, u.endsWith("/Cadet") ? { wikidataId: "Q5", name: "Cadet", birthDate: null, deathDate: null } : null])),
+    fetchIntros: async (urls) => new Map(urls.map((u) => [u, `Intro de ${u.split("/").pop()}.`])),
     fetchDeathDates: async (ids) => new Map([...wikidataDeaths].filter(([id]) => ids.includes(id))),
     sendMessage: async (_token, chatId, text, threadId, button) => void sent.push({ chatId, text, threadId, button }),
   };
@@ -253,6 +268,7 @@ describe("worker", () => {
     expect(sent[0]!.chatId).toBe(CHAT_ID);
     expect(sent[0]!.text).toContain("Doyenne");
     expect(sent[0]!.text).toContain("Joueur 1 : +2 👼");
+    expect(sent[0]!.text).toContain("<i>Intro de Doyenne.</i>\n<a href=\"https://fr.wikipedia.org/wiki/Doyenne\">Wikipédia ↗</a>");
 
     expect(sent[0]!.threadId).toBeUndefined();
 
@@ -382,6 +398,46 @@ describe("worker", () => {
 
     now = new Date("2027-06-15T07:00:00Z"); // over 30 days later: old news
     expect((await call(2, "GET", "/games/2027")).json.me.unseenDeaths).toEqual([]);
+  });
+
+  it("announces the death of someone outside the list", async () => {
+    await addPerson(1, "Doyenne", "1930-03-01", "https://fr.wikipedia.org/wiki/Doyenne");
+    now = new Date("2027-05-02T07:00:00Z");
+    const post = (userId: number, body: object) => call(userId, "POST", "/games/2027/external-deaths", body);
+
+    expect((await post(1, { wikiUrl: "https://fr.wikipedia.org/wiki/Doyenne" })).json.error).toBe("person_in_list");
+    expect((await post(1, { wikiUrl: "https://fr.wikipedia.org/wiki/Inconnu" })).json.error).toBe("wiki_not_found");
+
+    const { status, json } = await post(1, { wikiUrl: "https://fr.wikipedia.org/wiki/Hors_liste" });
+    expect(status).toBe(200);
+    expect(json.externalDeaths).toEqual([
+      {
+        id: expect.any(Number),
+        name: "Hors Liste",
+        birthDate: "1940-02-01",
+        deathDate: "2027-04-30",
+        wikiUrl: "https://fr.wikipedia.org/wiki/Hors_liste",
+        wikiIntro: "Intro de Hors_liste.",
+        announcedBy: "Joueur 1",
+      },
+    ]);
+    expect(json.me.unseenExternalDeaths).toEqual([]); // the announcer has seen it
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain("<b>Hors Liste nous a quittés</b>\nPersonne ne l'avait celui-ci.");
+    expect(sent[0]!.text).toContain("<i>Intro de Hors_liste.</i>");
+    expect(sent[0]!.text).toContain("à 87 ans");
+
+    expect((await post(2, { wikiUrl: "https://fr.wikipedia.org/wiki/Hors_liste" })).json.error).toBe("already_announced");
+    const other = (await call(2, "GET", "/games/2027")).json;
+    expect(other.me.unseenExternalDeaths).toEqual([json.externalDeaths[0]!.id]);
+    await call(2, "POST", "/games/2027/deaths/seen", { externalIds: [json.externalDeaths[0]!.id] });
+    expect((await call(2, "GET", "/games/2027")).json.me.unseenExternalDeaths).toEqual([]);
+
+    // Wikidata does not know the death yet: the date is asked.
+    const late = "https://fr.wikipedia.org/wiki/Pas_encore";
+    expect((await post(1, { wikiUrl: late })).json.error).toBe("death_date_needed");
+    expect((await post(1, { wikiUrl: late, deathDate: "2027-05-03" })).json.error).toBe("invalid_date");
+    expect((await post(1, { wikiUrl: late, deathDate: "2027-05-01" })).status).toBe(200);
   });
 
   it("counts down the days left to bet at midnight, from January 1st to 15th", async () => {

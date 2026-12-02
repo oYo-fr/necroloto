@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
 import type { GameResponse, PersonView } from "../../src/shared/api";
 import { fmtDate, fmtPoints } from "./format";
-import { haptic } from "./telegram";
+import { haptic, openLink } from "./telegram";
 
 /**
- * One window of the death announcement: "win" congratulates the caller when they won on
- * this death, then "death" says who died and who won.
+ * One window of a death announcement: "win" congratulates the caller when they won on
+ * this death, then "death" says who died and who won. "external" announces the death of
+ * someone who was not in the list.
  */
-export interface DeathStep {
-  kind: "win" | "death";
-  personId: number;
-}
+export type DeathStep = { kind: "win" | "death"; personId: number } | { kind: "external"; deathId: number };
 
 /** Steps for the given deaths, oldest first: the win window (if any) before each death window. */
 export function deathSteps(state: GameResponse, personIds: number[]): DeathStep[] {
@@ -28,6 +27,23 @@ const myGain = (state: GameResponse, personId: number) =>
 
 export function DeathPopup(props: { state: GameResponse; step: DeathStep; onClose(): void }) {
   const { state, step, onClose } = props;
+  if (step.kind === "external") {
+    const death = state.externalDeaths.find((d) => d.id === step.deathId);
+    if (!death) return null;
+    return (
+      <Notice
+        name={death.name}
+        birthDate={death.birthDate}
+        deathDate={death.deathDate}
+        intro={death.wikiIntro}
+        wikiUrl={death.wikiUrl}
+        lead="Personne ne l'avait celui-ci."
+        onClose={onClose}
+      >
+        <p class="hint">Signalé par {death.announcedBy}.</p>
+      </Notice>
+    );
+  }
   const person = state.people.find((p) => p.id === step.personId);
   if (!person) return null;
   return step.kind === "win" ? (
@@ -148,15 +164,14 @@ function DeathNotice(props: { state: GameResponse; person: PersonView; onClose()
   const { state, person, onClose } = props;
   const winners = state.bets.filter((b) => b.personId === person.id && b.gain > 0).sort((a, b) => b.gain - a.gain);
   return (
-    <div class="popup-overlay" onClick={onClose}>
-      <div class="popup notice" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <div class="candle" aria-hidden="true">
-          🕯️
-        </div>
-        <h2>{person.name} nous a quittés</h2>
-        <p class="hint">
-          Le {fmtDate(person.deathDate!)}, à {ageAt(person.birthDate, person.deathDate!)} ans.
-        </p>
+    <Notice
+      name={person.name}
+      birthDate={person.birthDate}
+      deathDate={person.deathDate!}
+      intro={person.wikiIntro}
+      wikiUrl={person.wikiUrl}
+      onClose={onClose}
+    >
         {winners.length > 0 ? (
           <ul class="winners">
             {winners.map((b) => (
@@ -170,7 +185,50 @@ function DeathNotice(props: { state: GameResponse; person: PersonView; onClose()
           <p class="empty">Personne n'avait parié dessus. Quel gâchis.</p>
         )}
         {state.game.open && <p class="hint">Gains provisoires : les cotes sont figées le 15 janvier.</p>}
-        <button class="primary" onClick={onClose}>
+    </Notice>
+  );
+}
+
+/** Who died and when, Wikipedia's first paragraph and a link to the article, then `children`. */
+function Notice(props: {
+  name: string;
+  birthDate: string | null;
+  deathDate: string;
+  intro: string | null;
+  wikiUrl: string | null;
+  lead?: string;
+  onClose(): void;
+  children: ComponentChildren;
+}) {
+  const { birthDate, deathDate, wikiUrl } = props;
+  return (
+    <div class="popup-overlay" onClick={props.onClose}>
+      <div class="popup notice" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <div class="candle" aria-hidden="true">
+          🕯️
+        </div>
+        <h2>{props.name} nous a quittés</h2>
+        {props.lead && <p class="lead">{props.lead}</p>}
+        <p class="hint">
+          Le {fmtDate(deathDate)}
+          {birthDate && `, à ${ageAt(birthDate, deathDate)} ans`}.
+        </p>
+        {props.intro && <p class="intro">{props.intro}</p>}
+        {wikiUrl && (
+          <p class="wiki-link">
+            <a
+              href={wikiUrl}
+              onClick={(e) => {
+                e.preventDefault();
+                openLink(wikiUrl);
+              }}
+            >
+              Wikipédia ↗
+            </a>
+          </p>
+        )}
+        {props.children}
+        <button class="primary" onClick={props.onClose}>
           Paix à son âme 🕊️
         </button>
       </div>

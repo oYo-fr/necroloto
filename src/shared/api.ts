@@ -27,6 +27,19 @@ export interface PersonView {
   odds: number;
   betCount: number;
   deadInGame: boolean;
+  /** First paragraph of the Wikipedia article, fetched when the death was recorded. */
+  wikiIntro: string | null;
+}
+
+/** Recent death of someone who was not in the list, announced by a member. */
+export interface ExternalDeathView {
+  id: number;
+  name: string;
+  birthDate: string | null;
+  deathDate: string;
+  wikiUrl: string;
+  wikiIntro: string | null;
+  announcedBy: string;
 }
 
 export interface BetView {
@@ -63,9 +76,11 @@ export interface GameResponse extends GameState {
   /**
    * `isPlayer`: the caller already has a player in this game (bets, or a claimed import).
    * `unseenDeaths`: people whose recent death the caller has not seen announced in the
-   * Mini App yet, oldest death first.
+   * Mini App yet, oldest death first. `unseenExternalDeaths`: the same for `externalDeaths`.
    */
-  me: { id: number; isPlayer: boolean; unseenDeaths: number[] };
+  me: { id: number; isPlayer: boolean; unseenDeaths: number[]; unseenExternalDeaths: number[] };
+  /** Deaths of people outside the list announced in the last 30 days, oldest first. */
+  externalDeaths: ExternalDeathView[];
 }
 
 /**
@@ -104,4 +119,8 @@ export type ApiErrorCode =
   | "death_outside_game"
   | "year_unavailable"
   | "already_player"
-  | "not_claimable";
+  | "not_claimable"
+  | "wiki_not_found"
+  | "person_in_list"
+  | "already_announced"
+  | "death_date_needed";

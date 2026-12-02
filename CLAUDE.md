@@ -26,6 +26,9 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
 - Une People qui meurt pendant la phase de lancement rapporte ses points, mais elle et les
   paris qui la concernent deviennent non modifiables, et aucun nouveau pari n'est possible.
 - Git : Claude peut commiter et pousser librement sur le repo.
+- Décès hors liste : annoncé depuis la Mini App (bouton 🕯️, lien Wikipédia, décès des 60 derniers
+  jours) ; message au groupe « X nous a quittés / Personne ne l'avait celui-ci. ». Les annonces
+  de décès citent le premier paragraphe de Wikipédia et un lien vers l'article.
 - Monnaies du jeu : les mises en « 💀 » (ex. « 20 💀 »), les gains en « 👼 » ; plus de « points ».
 - Du 1er au 15 janvier à minuit (Paris), compte à rebours dans le groupe ; texte imposé :
   « Ne soyez pas en Petretard sur votre Nécroloto ! Il vous reste x jours pour dépenser vos 💀

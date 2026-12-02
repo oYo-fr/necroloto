@@ -38,6 +38,8 @@ export async function checkDeaths(env: Env, deps: Deps): Promise<number> {
     }
   }
 
+  await saveIntros(env, deps, alive.filter((p) => [...paidByGame.values()].some((ids) => ids.includes(p.id))));
+
   for (const [gameId, personIds] of paidByGame) {
     const game = games.get(gameId)!;
     const [people, bets, players] = await Promise.all([
@@ -69,5 +71,20 @@ async function resolveWikidataIds(env: Env, deps: Deps, gameIds: number[]) {
     }
   } catch (err) {
     console.error("Could not resolve Wikidata ids", err);
+  }
+}
+
+/** Stores the Wikipedia intro of the people who just died, for the announcements. */
+async function saveIntros(env: Env, deps: Deps, people: db.PersonRow[]) {
+  const urls = [...new Set(people.filter((p) => p.wiki_url).map((p) => p.wiki_url!))];
+  if (urls.length === 0) return;
+  try {
+    const intros = await deps.fetchIntros(urls);
+    for (const person of people) {
+      const intro = person.wiki_url && intros.get(person.wiki_url);
+      if (intro) await db.setWikiIntro(env.DB, person.id, intro);
+    }
+  } catch (err) {
+    console.error("Could not fetch Wikipedia intros", err);
   }
 }

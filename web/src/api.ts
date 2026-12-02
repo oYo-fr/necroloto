@@ -45,7 +45,10 @@ export function gameApi(year: number) {
       request<GameResponse>("POST", `${base}/people/${id}/death`, { deathDate }),
     setBet: (personId: number, stake: number) => request<GameResponse>("PUT", `${base}/bets/${personId}`, { stake }),
     claim: (playerId: number) => request<GameResponse>("POST", `${base}/players/${playerId}/claim`),
-    markDeathsSeen: (personIds: number[]) => request<{ ok: true }>("POST", `${base}/deaths/seen`, { personIds }),
+    markDeathsSeen: (seen: { personIds?: number[]; externalIds?: number[] }) =>
+      request<{ ok: true }>("POST", `${base}/deaths/seen`, seen),
+    announceDeath: (wikiUrl: string, deathDate?: string) =>
+      request<GameResponse>("POST", `${base}/external-deaths`, { wikiUrl, deathDate }),
   };
 }
 
@@ -70,6 +73,10 @@ const messages: Record<ApiErrorCode | "network", string> = {
   year_unavailable: "Cette année n'est pas disponible.",
   already_player: "Vous avez déjà vos propres paris dans cette partie.",
   not_claimable: "Ce joueur est déjà associé à un membre du groupe.",
+  wiki_not_found: "Page Wikipédia introuvable (ou sans fiche Wikidata).",
+  person_in_list: "Cette People est dans la liste : son décès sera annoncé automatiquement, ou via « Signaler le décès » sur sa fiche.",
+  already_announced: "Ce décès a déjà été annoncé.",
+  death_date_needed: "Wikipédia ne connaît pas encore la date du décès : indiquez-la.",
 };
 
 export function errorMessage(err: unknown): string {

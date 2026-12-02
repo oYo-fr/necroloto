@@ -9,12 +9,14 @@ import {
   type IsoDate,
   type RuleCheck,
 } from "../engine/index.js";
-import type { ApiErrorCode, GameResponse, GamesResponse } from "../shared/api.js";
+import type { ApiErrorCode, ExternalDeathView, GameResponse, GamesResponse } from "../shared/api.js";
 import { isImportedPlayer } from "../shared/api.js";
 import { displayName, verifyInitData, type TelegramUser } from "./auth.js";
+import { announce } from "./announce.js";
 import * as db from "./db.js";
 import type { Deps } from "./deps.js";
 import type { Env } from "./env.js";
+import { externalDeathText } from "./messages.js";
 import { buildGameState } from "./state.js";
 import { parseWikipediaUrl } from "./wikidata.js";
 
@@ -25,6 +27,9 @@ type AppEnv = {
 
 /** Deaths recorded longer ago than this are not announced in the Mini App any more. */
 const DEATH_NEWS_MS = 30 * 24 * 3600 * 1000;
+
+/** Someone outside the list can be announced dead until this long after their death. */
+const EXTERNAL_DEATH_MAX_AGE_MS = 60 * 24 * 3600 * 1000;
 
 /** A membership check stays valid this long before Telegram is asked again. */
 const MEMBER_CACHE_MS = 24 * 3600 * 1000;
@@ -121,15 +126,17 @@ export function createApi(deps: Deps) {
 
   async function gameState(c: Context<AppEnv>): Promise<GameResponse> {
     const g = c.var.game;
-    const [people, bets, players, isPlayer, seen] = await Promise.all([
+    const since = deps.now().getTime() - DEATH_NEWS_MS;
+    const [people, bets, players, isPlayer, seen, external, seenExternal] = await Promise.all([
       db.listPeople(c.env.DB, g.id),
       db.listBets(c.env.DB, g.id),
       db.listPlayers(c.env.DB, g.id),
       db.isPlayer(c.env.DB, g.id, c.var.user.id),
       db.listSeenDeaths(c.env.DB, g.id, c.var.user.id),
+      db.listExternalDeaths(c.env.DB, g.id, since),
+      db.listSeenExternalDeaths(c.env.DB, g.id, c.var.user.id),
     ]);
     const state = buildGameState(g, people, bets, players, c.var.today);
-    const since = deps.now().getTime() - DEATH_NEWS_MS;
     const recent = new Set(
       people.filter((p) => p.death_recorded_at !== null && p.death_recorded_at >= since).map((p) => p.id),
     );
@@ -137,7 +144,21 @@ export function createApi(deps: Deps) {
       .filter((p) => p.deadInGame && recent.has(p.id) && !seen.has(p.id))
       .sort((a, b) => a.deathDate!.localeCompare(b.deathDate!))
       .map((p) => p.id);
-    return { ...state, me: { id: c.var.user.id, isPlayer, unseenDeaths } };
+    const externalDeaths: ExternalDeathView[] = external.map((d) => ({
+      id: d.id,
+      name: d.name,
+      birthDate: d.birth_date,
+      deathDate: d.death_date,
+      wikiUrl: d.wiki_url,
+      wikiIntro: d.wiki_intro,
+      announcedBy: d.announced_by_name,
+    }));
+    const unseenExternalDeaths = external.filter((d) => !seenExternal.has(d.id)).map((d) => d.id);
+    return {
+      ...state,
+      externalDeaths,
+      me: { id: c.var.user.id, isPlayer, unseenDeaths, unseenExternalDeaths },
+    };
   }
 
   /** Validates a person form and resolves its Wikidata id from the Wikipedia link. */
@@ -208,7 +229,11 @@ export function createApi(deps: Deps) {
     const check = canRecordDeath(db.gameConfig(g), c.var.today, db.toPerson(row), body.deathDate);
     if (!check.ok) return fail(c, check.error, 409);
     if (deathOutcome(db.gameConfig(g), body.deathDate) === "voids") await db.deletePerson(c.env.DB, g.id, row.id);
-    else await db.setDeathDate(c.env.DB, row.id, body.deathDate, deps.now().getTime());
+    else {
+      await db.setDeathDate(c.env.DB, row.id, body.deathDate, deps.now().getTime());
+      const intro = row.wiki_url ? await introOf(row.wiki_url) : null;
+      if (intro) await db.setWikiIntro(c.env.DB, row.id, intro);
+    }
     return c.json(await gameState(c));
   });
 
@@ -240,11 +265,78 @@ export function createApi(deps: Deps) {
     return c.json(await gameState(c));
   });
 
+  /** First paragraph of a Wikipedia article; a missing intro never blocks a death. */
+  async function introOf(url: string): Promise<string | null> {
+    try {
+      return (await deps.fetchIntros([url])).get(url) ?? null;
+    } catch (err) {
+      console.error("Could not fetch the Wikipedia intro", err);
+      return null;
+    }
+  }
+
+  /**
+   * Announces the death of someone who is not in the list, from their Wikipedia link. When
+   * Wikidata does not know the death yet, the caller gives the date (`death_date_needed`).
+   */
+  game.post("/external-deaths", async (c) => {
+    const g = c.var.game;
+    const body = await readJson(c);
+    const url = typeof body?.wikiUrl === "string" ? body.wikiUrl.trim() : "";
+    const page = parseWikipediaUrl(url);
+    if (!page) return fail(c, "bad_request", 400);
+    let wiki;
+    try {
+      wiki = await deps.lookupWikipedia(url);
+    } catch (err) {
+      console.error("Wikipedia lookup failed", err);
+      return fail(c, "wiki_not_found", 404);
+    }
+    if (!wiki) return fail(c, "wiki_not_found", 404);
+    if ((await db.listPeople(c.env.DB, g.id)).some((p) => p.wikidata_id === wiki.wikidataId)) {
+      return fail(c, "person_in_list", 409);
+    }
+    if (await db.findExternalDeath(c.env.DB, g.id, wiki.wikidataId)) return fail(c, "already_announced", 409);
+
+    const deathDate = wiki.deathDate ?? (isIsoDate(body?.deathDate) ? body.deathDate : null);
+    if (!deathDate) return fail(c, "death_date_needed", 409);
+    // Only recent deaths: this is news, not an obituary archive.
+    const oldest = new Date(deps.now().getTime() - EXTERNAL_DEATH_MAX_AGE_MS).toISOString().slice(0, 10);
+    if (deathDate > c.var.today || deathDate < oldest || (wiki.birthDate && deathDate < wiki.birthDate)) {
+      return fail(c, "invalid_date", 409);
+    }
+
+    const death = {
+      game_id: g.id,
+      name: wiki.name ?? page.title,
+      birth_date: wiki.birthDate,
+      death_date: deathDate,
+      wiki_url: url,
+      wikidata_id: wiki.wikidataId,
+      wiki_intro: await introOf(url),
+      announced_by: c.var.user.id,
+      announced_by_name: displayName(c.var.user),
+      recorded_at: deps.now().getTime(),
+    };
+    const id = await db.insertExternalDeath(c.env.DB, death);
+    // The announcer has seen it; the others get it in the group and in the Mini App.
+    await db.markExternalDeathsSeen(c.env.DB, g.id, c.var.user.id, [id]);
+    await announce(c.env, deps, g.chat_id, externalDeathText(death)).catch((err) =>
+      console.error("Could not announce the external death", err),
+    );
+    return c.json(await gameState(c));
+  });
+
   /** The caller has seen these deaths announced: the Mini App will not show them again. */
   game.post("/deaths/seen", async (c) => {
-    const ids = (await readJson(c))?.personIds;
-    if (!Array.isArray(ids) || !ids.every((id) => Number.isInteger(id))) return fail(c, "bad_request", 400);
-    await db.markDeathsSeen(c.env.DB, c.var.game.id, c.var.user.id, ids as number[]);
+    const body = await readJson(c);
+    const ids = (list: unknown): number[] | null =>
+      list === undefined ? [] : Array.isArray(list) && list.every((id) => Number.isInteger(id)) ? list : null;
+    const personIds = ids(body?.personIds);
+    const externalIds = ids(body?.externalIds);
+    if (!personIds || !externalIds) return fail(c, "bad_request", 400);
+    await db.markDeathsSeen(c.env.DB, c.var.game.id, c.var.user.id, personIds);
+    await db.markExternalDeathsSeen(c.env.DB, c.var.game.id, c.var.user.id, externalIds);
     return c.json({ ok: true });
   });
 
