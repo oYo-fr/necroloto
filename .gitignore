@@ -1,0 +1,26 @@
+# Secrets — never commit (see .env.example for the variable names)
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+
+# Personal data: the original spreadsheet holds real players' names and bets
+*.xlsx
+*.xls
+*.csv
+data/private/
+
+# Node / build
+node_modules/
+dist/
+build/
+.wrangler/
+coverage/
+*.log
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json

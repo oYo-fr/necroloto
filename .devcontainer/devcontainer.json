@@ -1,0 +1,24 @@
+{
+  "name": "Nécroloto",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:24",
+  // Make sure .env exists on the host so --env-file does not fail on a fresh clone.
+  "initializeCommand": "test -f .env || cp .env.example .env",
+  "runArgs": ["--env-file", ".env"],
+  "forwardPorts": [8787, 5173, 8976],
+  "portsAttributes": {
+    "8787": { "label": "Worker (wrangler dev)" },
+    "5173": { "label": "Mini App (Vite)" },
+    "8976": { "label": "wrangler login callback" }
+  },
+  "postCreateCommand": "test -f package.json && npm install || true",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "vitest.explorer"
+      ]
+    }
+  }
+}
