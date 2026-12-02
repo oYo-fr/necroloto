@@ -1,0 +1,248 @@
+import type { Bet, GameConfig, IsoDate, Person } from "../engine/index.js";
+
+export interface GameRow {
+  id: number;
+  chat_id: number;
+  year: number;
+  budget: number;
+  chat_title: string | null;
+}
+
+export interface PersonRow {
+  id: number;
+  game_id: number;
+  name: string;
+  birth_date: IsoDate;
+  death_date: IsoDate | null;
+  wiki_url: string | null;
+  wikidata_id: string | null;
+  added_by: number;
+}
+
+export interface PlayerRow {
+  user_id: number;
+  name: string;
+}
+
+export const DEFAULT_BUDGET = 20;
+
+export function gameConfig(game: GameRow): GameConfig {
+  return { year: game.year, budget: game.budget };
+}
+
+export function toPerson(row: PersonRow): Person {
+  return {
+    id: String(row.id),
+    name: row.name,
+    birthDate: row.birth_date,
+    deathDate: row.death_date,
+    wikiUrl: row.wiki_url,
+  };
+}
+
+// --- Games ---------------------------------------------------------------
+
+export async function getOrCreateGame(
+  db: D1Database,
+  chatId: number,
+  year: number,
+  chatTitle?: string,
+): Promise<GameRow> {
+  await db
+    .prepare(
+      `INSERT INTO games (chat_id, year, budget, chat_title) VALUES (?1, ?2, ?3, ?4)
+       ON CONFLICT (chat_id, year) DO UPDATE SET chat_title = COALESCE(?4, chat_title)`,
+    )
+    .bind(chatId, year, DEFAULT_BUDGET, chatTitle ?? null)
+    .run();
+  const game = await db
+    .prepare("SELECT * FROM games WHERE chat_id = ?1 AND year = ?2")
+    .bind(chatId, year)
+    .first<GameRow>();
+  return game!;
+}
+
+export function getGame(db: D1Database, id: number): Promise<GameRow | null> {
+  return db.prepare("SELECT * FROM games WHERE id = ?1").bind(id).first<GameRow>();
+}
+
+export async function listGamesOfYears(db: D1Database, years: number[]): Promise<GameRow[]> {
+  const marks = years.map((_, i) => `?${i + 1}`).join(", ");
+  const { results } = await db
+    .prepare(`SELECT * FROM games WHERE year IN (${marks})`)
+    .bind(...years)
+    .all<GameRow>();
+  return results;
+}
+
+// --- People --------------------------------------------------------------
+
+export async function listPeople(db: D1Database, gameId: number): Promise<PersonRow[]> {
+  const { results } = await db
+    .prepare("SELECT * FROM people WHERE game_id = ?1 ORDER BY name COLLATE NOCASE")
+    .bind(gameId)
+    .all<PersonRow>();
+  return results;
+}
+
+export function getPerson(db: D1Database, gameId: number, id: number): Promise<PersonRow | null> {
+  return db
+    .prepare("SELECT * FROM people WHERE game_id = ?1 AND id = ?2")
+    .bind(gameId, id)
+    .first<PersonRow>();
+}
+
+export interface PersonInput {
+  name: string;
+  birthDate: IsoDate;
+  wikiUrl: string | null;
+  wikidataId: string | null;
+}
+
+export async function insertPerson(
+  db: D1Database,
+  gameId: number,
+  input: PersonInput,
+  addedBy: number,
+): Promise<PersonRow> {
+  const row = await db
+    .prepare(
+      `INSERT INTO people (game_id, name, birth_date, wiki_url, wikidata_id, added_by)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING *`,
+    )
+    .bind(gameId, input.name, input.birthDate, input.wikiUrl, input.wikidataId, addedBy)
+    .first<PersonRow>();
+  return row!;
+}
+
+export async function updatePerson(
+  db: D1Database,
+  gameId: number,
+  id: number,
+  input: PersonInput,
+): Promise<PersonRow> {
+  const row = await db
+    .prepare(
+      `UPDATE people SET name = ?3, birth_date = ?4, wiki_url = ?5, wikidata_id = ?6
+       WHERE game_id = ?1 AND id = ?2 RETURNING *`,
+    )
+    .bind(gameId, id, input.name, input.birthDate, input.wikiUrl, input.wikidataId)
+    .first<PersonRow>();
+  return row!;
+}
+
+export async function setDeathDate(db: D1Database, personId: number, deathDate: IsoDate) {
+  await db
+    .prepare("UPDATE people SET death_date = ?2 WHERE id = ?1 AND death_date IS NULL")
+    .bind(personId, deathDate)
+    .run();
+}
+
+/** True when another person of the game has the same Wikidata id or the same name. */
+export async function findDuplicate(
+  db: D1Database,
+  gameId: number,
+  name: string,
+  wikidataId: string | null,
+  exceptId = 0,
+): Promise<boolean> {
+  const row = await db
+    .prepare(
+      `SELECT id FROM people WHERE game_id = ?1 AND id != ?4
+       AND (lower(name) = lower(?2) OR (?3 IS NOT NULL AND wikidata_id = ?3)) LIMIT 1`,
+    )
+    .bind(gameId, name, wikidataId, exceptId)
+    .first();
+  return row !== null;
+}
+
+/** Alive people of the given games who have a Wikidata id, for the daily death check. */
+export async function listAliveWithWikidata(db: D1Database, gameIds: number[]): Promise<PersonRow[]> {
+  if (gameIds.length === 0) return [];
+  const marks = gameIds.map((_, i) => `?${i + 1}`).join(", ");
+  const { results } = await db
+    .prepare(
+      `SELECT * FROM people WHERE game_id IN (${marks})
+       AND death_date IS NULL AND wikidata_id IS NOT NULL`,
+    )
+    .bind(...gameIds)
+    .all<PersonRow>();
+  return results;
+}
+
+// --- Players and bets ----------------------------------------------------
+
+export async function listPlayers(db: D1Database, gameId: number): Promise<PlayerRow[]> {
+  const { results } = await db
+    .prepare("SELECT user_id, name FROM players WHERE game_id = ?1")
+    .bind(gameId)
+    .all<PlayerRow>();
+  return results;
+}
+
+export async function listBets(db: D1Database, gameId: number): Promise<Bet[]> {
+  const { results } = await db
+    .prepare("SELECT user_id, person_id, stake FROM bets WHERE game_id = ?1")
+    .bind(gameId)
+    .all<{ user_id: number; person_id: number; stake: number }>();
+  return results.map((r) => ({
+    playerId: String(r.user_id),
+    personId: String(r.person_id),
+    stake: r.stake,
+  }));
+}
+
+/** Sets the player's stake on a person; 0 removes the bet. Also records the player's name. */
+export async function setBet(
+  db: D1Database,
+  gameId: number,
+  userId: number,
+  playerName: string,
+  personId: number,
+  stake: number,
+) {
+  const savePlayer = db
+    .prepare(
+      `INSERT INTO players (game_id, user_id, name) VALUES (?1, ?2, ?3)
+       ON CONFLICT (game_id, user_id) DO UPDATE SET name = ?3, updated_at = datetime('now')`,
+    )
+    .bind(gameId, userId, playerName);
+  const saveBet =
+    stake > 0
+      ? db
+          .prepare(
+            `INSERT INTO bets (game_id, user_id, person_id, stake) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (game_id, user_id, person_id)
+             DO UPDATE SET stake = ?4, updated_at = datetime('now')`,
+          )
+          .bind(gameId, userId, personId, stake)
+      : db
+          .prepare("DELETE FROM bets WHERE game_id = ?1 AND user_id = ?2 AND person_id = ?3")
+          .bind(gameId, userId, personId);
+  await db.batch([savePlayer, saveBet]);
+}
+
+// --- Membership cache ----------------------------------------------------
+
+export async function memberCheckedSince(
+  db: D1Database,
+  chatId: number,
+  userId: number,
+  sinceMs: number,
+): Promise<boolean> {
+  const row = await db
+    .prepare("SELECT 1 FROM chat_members WHERE chat_id = ?1 AND user_id = ?2 AND checked_at >= ?3")
+    .bind(chatId, userId, sinceMs)
+    .first();
+  return row !== null;
+}
+
+export async function saveMemberCheck(db: D1Database, chatId: number, userId: number, nowMs: number) {
+  await db
+    .prepare(
+      `INSERT INTO chat_members (chat_id, user_id, checked_at) VALUES (?1, ?2, ?3)
+       ON CONFLICT (chat_id, user_id) DO UPDATE SET checked_at = ?3`,
+    )
+    .bind(chatId, userId, nowMs)
+    .run();
+}

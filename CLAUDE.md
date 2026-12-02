@@ -36,6 +36,8 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
 ## Points à trancher
 
 - L'Excel 2026 sera-t-il importé dans l'application ?
+- Qui compte comme joueur pour la cote ? Choix actuel : tout membre du groupe ayant au moins
+  un pari (dans l'Excel, les joueurs étaient les colonnes du fichier).
 
 ## Sécurité : le repo est public
 
@@ -61,7 +63,18 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   statistiques, phases, règles de modification). Tout le reste doit passer par lui.
 - `test/fixtures/excel-2026.json` : données de l'Excel 2026, joueurs anonymisés
   (« Joueur 1 » à « Joueur 5 »). Ne jamais y mettre les vrais prénoms des joueurs.
-- Commandes : `npm test`, `npm run typecheck`.
+- `src/worker/` : le Worker Cloudflare. `index.ts` (routes, cron), `api.ts` (API Hono de la
+  Mini App, sous `/api`), `bot.ts` (commandes grammY), `cron.ts` (décès via Wikidata),
+  `auth.ts` (signature `initData`), `db.ts` (requêtes D1), `state.ts` (état d'une partie
+  calculé par le moteur). Tout appel extérieur passe par `deps.ts`, remplacé par des faux
+  dans les tests.
+- `migrations/` : schéma D1. Une partie = un groupe Telegram (`chat_id`) et une année.
+- La Mini App désigne la partie par `startapp=<chat_id>` (signé dans `initData`) ; le Worker
+  vérifie l'appartenance au groupe avec `getChatMember`, en cache 24 h.
+- Tests du Worker sous Node, avec un faux D1 sur `node:sqlite` (`test/helpers/d1.ts`) :
+  `@cloudflare/vitest-pool-workers` ne supporte pas encore vitest 5.
+- Déploiement : [docs/deploiement.md](docs/deploiement.md).
+- Commandes : `npm test`, `npm run typecheck`, `npm run dev`, `npm run deploy`.
 
 ## Particularités connues de l'Excel (non reproduites)
 

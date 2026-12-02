@@ -1,0 +1,63 @@
+import { Bot, InlineKeyboard, type Context } from "grammy";
+import { todayIn } from "../engine/index.js";
+import * as db from "./db.js";
+import type { Deps } from "./deps.js";
+import type { Env } from "./env.js";
+import { phaseText, rankingText } from "./messages.js";
+import { buildGameState } from "./state.js";
+
+const HELP = [
+  "Le Nécroloto se joue dans un groupe Telegram.",
+  "",
+  "/necroloto — ouvrir la partie de l'année",
+  "/classement — afficher le classement",
+  "/aide — cette aide",
+].join("\n");
+
+/** Link that opens the Mini App on this group's game. */
+export function miniAppUrl(env: Env, chatId: number): string {
+  return `https://t.me/${env.BOT_USERNAME}/${env.MINI_APP_NAME}?startapp=${chatId}`;
+}
+
+const isGroup = (ctx: Context) => ctx.chat?.type === "group" || ctx.chat?.type === "supergroup";
+
+export function createBot(env: Env, deps: Deps): Bot {
+  const bot = new Bot(env.TELEGRAM_BOT_TOKEN);
+
+  async function currentGame(ctx: Context) {
+    const today = todayIn(env.TIME_ZONE, deps.now());
+    const title = ctx.chat && "title" in ctx.chat ? ctx.chat.title : undefined;
+    const game = await db.getOrCreateGame(env.DB, ctx.chat!.id, Number(today.slice(0, 4)), title);
+    return { game, today };
+  }
+
+  async function openGame(ctx: Context) {
+    if (!isGroup(ctx)) {
+      await ctx.reply(`Ajoutez-moi dans votre groupe puis tapez /necroloto là-bas.\n\n${HELP}`);
+      return;
+    }
+    const { game, today } = await currentGame(ctx);
+    const state = buildGameState(game, await db.listPeople(env.DB, game.id), [], [], today);
+    await ctx.reply(`🎲 <b>Nécroloto ${game.year}</b>\n${phaseText(state.game.phase, game.year)}`, {
+      parse_mode: "HTML",
+      // Telegram allows web_app buttons only in private chats: a t.me link opens the Mini App in groups.
+      reply_markup: new InlineKeyboard().url("Ouvrir le Nécroloto", miniAppUrl(env, ctx.chat!.id)),
+    });
+  }
+
+  bot.command(["start", "necroloto"], openGame);
+  bot.command("aide", (ctx) => ctx.reply(HELP));
+  bot.command("classement", async (ctx) => {
+    if (!isGroup(ctx)) return ctx.reply(HELP);
+    const { game, today } = await currentGame(ctx);
+    const [people, bets, players] = await Promise.all([
+      db.listPeople(env.DB, game.id),
+      db.listBets(env.DB, game.id),
+      db.listPlayers(env.DB, game.id),
+    ]);
+    await ctx.reply(rankingText(buildGameState(game, people, bets, players, today)), { parse_mode: "HTML" });
+  });
+
+  bot.catch((err) => console.error("Bot error", err.error));
+  return bot;
+}

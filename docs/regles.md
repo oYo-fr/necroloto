@@ -37,6 +37,7 @@ Une People a un nom, une date de naissance, un lien Wikipédia et éventuellemen
 - **NecroScore** = (âge de la People la plus âgée de la liste) − (âge de la People) + 1.
   La plus âgée vaut 1 ; plus une People est jeune, plus son NecroScore est élevé.
 - **Cote** = nombre de joueurs de la partie ÷ nombre de paris portant sur cette People.
+  Un joueur est un membre du groupe qui a au moins un pari.
   Moins une People est choisie, plus sa cote est haute. Une People sans pari a une cote de 0.
 
 ## Paris
@@ -48,6 +49,12 @@ la même People : pour miser davantage, il augmente la mise de son pari existant
 - **Gain** = la valeur si la People est décédée pendant l'année de la partie, sinon 0.
   Une People déjà décédée avant le 1er janvier ne peut pas être ajoutée.
 - La somme des mises d'un joueur ne peut pas dépasser le budget.
+
+## Décès
+
+Le bot vérifie chaque jour sur Wikidata si des People sont mortes et l'annonce dans le groupe.
+Un décès peut aussi être saisi à la main dans la Mini App. Seuls comptent les décès survenus
+pendant l'année de la partie, et la date ne peut pas être dans le futur.
 
 ## Statistiques par joueur
 

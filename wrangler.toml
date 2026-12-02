@@ -1,0 +1,23 @@
+name = "necroloto"
+main = "src/worker/index.ts"
+compatibility_date = "2026-11-01"
+
+# Daily check of deaths on Wikidata, at 07:00 UTC (8 or 9 a.m. in Paris).
+[triggers]
+crons = ["0 7 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "necroloto"
+# Not a secret. Filled in after `wrangler d1 create necroloto` (see docs/deploiement.md).
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[vars]
+TIME_ZONE = "Europe/Paris"
+# Bot username (without @) and Mini App short name, as set up with @BotFather.
+BOT_USERNAME = "necroloto_bot"
+MINI_APP_NAME = "app"
+
+# Secrets, set with `wrangler secret put` (and in .dev.vars for `wrangler dev`):
+# TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET

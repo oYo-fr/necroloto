@@ -1,4 +1,4 @@
-import { phaseOn } from "./dates.js";
+import { gameEnd, gameStart, phaseOn } from "./dates.js";
 import { diedDuringGame } from "./scoring.js";
 import type { Bet, GameConfig, IsoDate, Person } from "./types.js";
 
@@ -8,7 +8,9 @@ export type RuleError =
   | "person_died_before_game"
   | "invalid_stake"
   | "over_budget"
-  | "unknown_person";
+  | "unknown_person"
+  | "invalid_date"
+  | "death_outside_game";
 
 export type RuleCheck = { ok: true } | { ok: false; error: RuleError };
 
@@ -50,5 +52,23 @@ export function canSetBet(
     .filter((b) => b.personId !== person.id)
     .reduce((total, b) => total + b.stake, 0);
   if (others + stake > config.budget) return fail("over_budget");
+  return ok;
+}
+
+/**
+ * Checks that `person` may be recorded as dead on `deathDate`, by hand or by the
+ * Wikidata check. Only deaths during the game year count, and not in the future.
+ */
+export function canRecordDeath(
+  config: GameConfig,
+  today: IsoDate,
+  person: Person,
+  deathDate: IsoDate,
+): RuleCheck {
+  if (person.deathDate) return fail("person_died");
+  if (deathDate > today || deathDate < person.birthDate) return fail("invalid_date");
+  if (deathDate < gameStart(config) || deathDate > gameEnd(config)) {
+    return fail("death_outside_game");
+  }
   return ok;
 }

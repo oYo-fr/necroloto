@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ageAt,
   canAddPerson,
+  canRecordDeath,
   canEditPerson,
   canSetBet,
   computeGame,
@@ -148,5 +149,14 @@ describe("rules", () => {
   it("pays out bets on people who died during launch", () => {
     const game = computeGame(config, [alive, deadInLaunch], ["p"], [{ playerId: "p", personId: "d", stake: 2 }]);
     expect(game.playerStats[0]!.gains).toBe(2 * 1 * 1);
+  });
+
+  it("records deaths only during the game year and not in the future", () => {
+    const today = "2026-06-10";
+    expect(canRecordDeath(config, today, alive, "2026-06-09")).toEqual({ ok: true });
+    expect(canRecordDeath(config, today, alive, "2026-06-11")).toEqual({ ok: false, error: "invalid_date" });
+    expect(canRecordDeath(config, today, alive, "2025-12-31")).toEqual({ ok: false, error: "death_outside_game" });
+    expect(canRecordDeath(config, "2027-01-03", alive, "2027-01-02")).toEqual({ ok: false, error: "death_outside_game" });
+    expect(canRecordDeath(config, today, deadInLaunch, "2026-06-09")).toEqual({ ok: false, error: "person_died" });
   });
 });
