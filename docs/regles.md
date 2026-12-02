@@ -8,11 +8,17 @@ Une partie est rattachée à une conversation de groupe Telegram et dure une ann
 
 | Période | Ce qui est permis |
 |---|---|
+| Avant le 1er janvier (préparation) | Comme pendant le lancement : la partie de l'année suivante est ouverte. |
 | 1er → 15 janvier (lancement) | Tout joueur peut ajouter et modifier des People, et poser, modifier ou retirer ses paris. |
 | 15 janvier (date de référence) | Dernier jour de la phase de lancement. Les âges sont calculés à cette date. Les paris et les cotes sont figés à minuit (heure de Paris). |
 | 15 janvier → 31 décembre | Les décès sont enregistrés et les gains s'accumulent. |
 
 Les paris sont visibles par tous les joueurs, y compris pendant la phase de lancement.
+
+### Décès avant le début de la partie
+
+Une People qui meurt avant le 1er janvier est retirée de la partie, et les mises posées sur
+elle sont rendues aux joueurs.
 
 ### Décès pendant la phase de lancement
 
@@ -54,7 +60,14 @@ la même People : pour miser davantage, il augmente la mise de son pari existant
 
 Le bot vérifie chaque jour sur Wikidata si des People sont mortes et l'annonce dans le groupe.
 Un décès peut aussi être saisi à la main dans la Mini App. Seuls comptent les décès survenus
-pendant l'année de la partie, et la date ne peut pas être dans le futur.
+pendant l'année de la partie (ou avant son début, qui retirent la People), et la date ne peut
+pas être dans le futur.
+
+## Parties importées
+
+Une partie peut être importée d'un tableur (comme l'Excel 2026). Ses joueurs n'ont pas encore
+de compte Telegram associé : chaque membre du groupe se reconnaît une fois dans la Mini App
+(« C'est moi ») et récupère ainsi les paris de ce joueur.
 
 ## Statistiques par joueur
 

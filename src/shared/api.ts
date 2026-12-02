@@ -8,6 +8,8 @@ export interface GameInfo {
   budget: number;
   chatTitle: string | null;
   phase: Phase;
+  /** People and bets can still be added and changed (until January 15th). */
+  open: boolean;
   /** Today in the game's time zone, `YYYY-MM-DD`. */
   today: string;
   refDate: string;
@@ -58,7 +60,20 @@ export interface GameState {
 }
 
 export interface GameResponse extends GameState {
-  me: { id: number };
+  /** `isPlayer`: the caller already has a player in this game (bets, or a claimed import). */
+  me: { id: number; isPlayer: boolean };
+}
+
+/**
+ * Players imported from a spreadsheet have a negative id until a group member claims
+ * them ("C'est moi"), which gives them that member's Telegram id.
+ */
+export const isImportedPlayer = (playerId: number) => playerId < 0;
+
+export interface GamesResponse {
+  /** Years the Mini App can show, newest first. */
+  years: number[];
+  currentYear: number;
 }
 
 export interface WikiPerson {
@@ -82,4 +97,7 @@ export type ApiErrorCode =
   | "over_budget"
   | "unknown_person"
   | "invalid_date"
-  | "death_outside_game";
+  | "death_outside_game"
+  | "year_unavailable"
+  | "already_player"
+  | "not_claimable";

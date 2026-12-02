@@ -5,8 +5,8 @@ import { checkDeaths } from "../src/worker/cron.js";
 import type { Deps } from "../src/worker/deps.js";
 import type { Env } from "../src/worker/env.js";
 import { createApp } from "../src/worker/index.js";
-import type { GameState } from "../src/worker/state.js";
-import { claimDate, parseWikipediaUrl } from "../src/worker/wikidata.js";
+import type { GameResponse } from "../src/shared/api.js";
+import { claimDate, lookupWikipediaMany, parseWikipediaUrl } from "../src/worker/wikidata.js";
 import { createTestD1 } from "./helpers/d1.js";
 
 const BOT_TOKEN = "123456:test-token";
@@ -74,6 +74,44 @@ describe("wikidata parsing", () => {
   });
 });
 
+describe("batched Wikipedia lookup", () => {
+  it("resolves many links in one request per site, following redirects", async () => {
+    const calls: string[] = [];
+    const fakeFetch = (async (input: string) => {
+      calls.push(input);
+      const json = input.includes("wikipedia.org")
+        ? {
+            query: {
+              redirects: [{ from: "Juan Carlos Ier", to: "Juan Carlos Ier d'Espagne" }],
+              pages: {
+                "1": { title: "Akihito", pageprops: { wikibase_item: "Q1" } },
+                "2": { title: "Juan Carlos Ier d'Espagne", pageprops: { wikibase_item: "Q2" } },
+                "-1": { title: "Inconnu", missing: "" },
+              },
+            },
+          }
+        : {
+            entities: {
+              Q1: { labels: { fr: { value: "Akihito" } }, claims: { P569: [{ mainsnak: { datavalue: { value: { time: "+1933-12-23T00:00:00Z", precision: 11 } } } }] } },
+              Q2: { labels: { fr: { value: "Juan Carlos" } }, claims: {} },
+            },
+          };
+      return new Response(JSON.stringify(json));
+    }) as unknown as typeof fetch;
+
+    const urls = [
+      "https://fr.wikipedia.org/wiki/Akihito",
+      "https://fr.wikipedia.org/wiki/Juan_Carlos_Ier",
+      "https://fr.wikipedia.org/wiki/Inconnu",
+    ];
+    const found = await lookupWikipediaMany(urls, fakeFetch);
+    expect(calls).toHaveLength(2);
+    expect(found.get(urls[0]!)).toMatchObject({ wikidataId: "Q1", name: "Akihito", birthDate: "1933-12-23" });
+    expect(found.get(urls[1]!)).toMatchObject({ wikidataId: "Q2", birthDate: null });
+    expect(found.get(urls[2]!)).toBeNull();
+  });
+});
+
 describe("worker", () => {
   let env: Env;
   let now: Date;
@@ -89,6 +127,8 @@ describe("worker", () => {
         : url.endsWith("/Deja_morte")
           ? { wikidataId: "Q9", name: "Déjà morte", birthDate: "1930-03-01", deathDate: "2026-12-01" }
           : null,
+    lookupWikipediaMany: async (urls) =>
+      new Map(urls.map((u) => [u, u.endsWith("/Cadet") ? { wikidataId: "Q5", name: "Cadet", birthDate: null, deathDate: null } : null])),
     fetchDeathDates: async (ids) => new Map([...wikidataDeaths].filter(([id]) => ids.includes(id))),
     sendMessage: async (_token, chatId, text) => void sent.push({ chatId, text }),
   };
@@ -123,20 +163,20 @@ describe("worker", () => {
       },
       env,
     );
-    return { status: res.status, json: (await res.json()) as GameState & { error?: string } };
+    return { status: res.status, json: (await res.json()) as GameResponse & { error?: string } };
   }
 
   async function addPerson(userId: number, name: string, birthDate: string, wikiUrl?: string) {
-    return call(userId, "POST", "/people", { name, birthDate, wikiUrl });
+    return call(userId, "POST", "/games/2027/people", { name, birthDate, wikiUrl });
   }
 
   it("refuses requests without valid initData or from outside the group", async () => {
-    expect((await app.request("/api/game", {}, env)).status).toBe(401);
-    expect((await call(3, "GET", "/game")).status).toBe(403);
+    expect((await app.request("/api/games/2027", {}, env)).status).toBe(401);
+    expect((await call(3, "GET", "/games/2027")).status).toBe(403);
   });
 
   it("creates the game of the year on first visit", async () => {
-    const { status, json } = await call(1, "GET", "/game");
+    const { status, json } = await call(1, "GET", "/games/2027");
     expect(status).toBe(200);
     expect(json.game).toMatchObject({ year: 2027, budget: 20, phase: "launch", refDate: "2027-01-15" });
     expect(json.people).toEqual([]);
@@ -154,40 +194,40 @@ describe("worker", () => {
       (await addPerson(1, "Déjà morte", "1930-03-01", "https://fr.wikipedia.org/wiki/Deja_morte")).json.error,
     ).toBe("person_died_before_game");
 
-    const { json: state } = await call(1, "GET", "/game");
+    const { json: state } = await call(1, "GET", "/games/2027");
     const doyenne = state.people.find((p) => p.name === "Doyenne")!;
     const cadet = state.people.find((p) => p.name === "Cadet")!;
     expect(doyenne).toMatchObject({ age: 96, necroScore: 1 });
     expect(cadet).toMatchObject({ age: 76, necroScore: 21 });
 
     // Bets: one per player and person, within the budget.
-    expect((await call(1, "PUT", `/bets/${cadet.id}`, { stake: 15 })).status).toBe(200);
-    expect((await call(1, "PUT", `/bets/${doyenne.id}`, { stake: 6 })).json.error).toBe("over_budget");
-    expect((await call(1, "PUT", `/bets/${doyenne.id}`, { stake: 5 })).status).toBe(200);
-    expect((await call(2, "PUT", `/bets/${cadet.id}`, { stake: 3 })).status).toBe(200);
-    expect((await call(2, "PUT", `/bets/${cadet.id}`, { stake: 4 })).status).toBe(200);
-    expect((await call(2, "PUT", "/bets/999", { stake: 1 })).json.error).toBe("unknown_person");
+    expect((await call(1, "PUT", `/games/2027/bets/${cadet.id}`, { stake: 15 })).status).toBe(200);
+    expect((await call(1, "PUT", `/games/2027/bets/${doyenne.id}`, { stake: 6 })).json.error).toBe("over_budget");
+    expect((await call(1, "PUT", `/games/2027/bets/${doyenne.id}`, { stake: 5 })).status).toBe(200);
+    expect((await call(2, "PUT", `/games/2027/bets/${cadet.id}`, { stake: 3 })).status).toBe(200);
+    expect((await call(2, "PUT", `/games/2027/bets/${cadet.id}`, { stake: 4 })).status).toBe(200);
+    expect((await call(2, "PUT", "/games/2027/bets/999", { stake: 1 })).json.error).toBe("unknown_person");
 
     // Removing a bet with a stake of 0.
-    expect((await call(1, "PUT", `/bets/${doyenne.id}`, { stake: 0 })).status).toBe(200);
-    const { json: afterBets } = await call(2, "GET", "/game");
+    expect((await call(1, "PUT", `/games/2027/bets/${doyenne.id}`, { stake: 0 })).status).toBe(200);
+    const { json: afterBets } = await call(2, "GET", "/games/2027");
     expect(afterBets.bets).toHaveLength(2);
     expect(afterBets.people.find((p) => p.id === cadet.id)).toMatchObject({ betCount: 2, odds: 1 });
     expect(afterBets.ranking.map((p) => p.name).sort()).toEqual(["Joueur 1", "Joueur 2"]);
 
     // Bets and people are frozen after January 15th, Paris time.
     now = new Date("2027-01-15T23:30:00Z");
-    expect((await call(1, "PUT", `/bets/${cadet.id}`, { stake: 1 })).json.error).toBe("not_in_launch_phase");
-    expect((await call(1, "PATCH", `/people/${cadet.id}`, { name: "C", birthDate: "1950-06-01" })).json.error).toBe(
+    expect((await call(1, "PUT", `/games/2027/bets/${cadet.id}`, { stake: 1 })).json.error).toBe("not_in_launch_phase");
+    expect((await call(1, "PATCH", `/games/2027/people/${cadet.id}`, { name: "C", birthDate: "1950-06-01" })).json.error).toBe(
       "not_in_launch_phase",
     );
 
     // A death recorded by hand pays out.
     now = new Date("2027-03-10T12:00:00Z");
-    expect((await call(1, "POST", `/people/${cadet.id}/death`, { deathDate: "2027-03-11" })).json.error).toBe(
+    expect((await call(1, "POST", `/games/2027/people/${cadet.id}/death`, { deathDate: "2027-03-11" })).json.error).toBe(
       "invalid_date",
     );
-    const { status, json: end } = await call(1, "POST", `/people/${cadet.id}/death`, { deathDate: "2027-03-09" });
+    const { status, json: end } = await call(1, "POST", `/games/2027/people/${cadet.id}/death`, { deathDate: "2027-03-09" });
     expect(status).toBe(200);
     const gains = Object.fromEntries(end.ranking.map((p) => [p.name, p.gains]));
     // Stake × NecroScore 21 × odds 2 players / 2 bets.
@@ -198,9 +238,9 @@ describe("worker", () => {
   it("records deaths found on Wikidata once, and announces them in the group", async () => {
     await addPerson(1, "Doyenne", "1930-03-01", "https://fr.wikipedia.org/wiki/Doyenne");
     await addPerson(1, "Cadet", "1950-06-01");
-    const { json } = await call(1, "GET", "/game");
+    const { json } = await call(1, "GET", "/games/2027");
     const doyenne = json.people.find((p) => p.name === "Doyenne")!;
-    await call(1, "PUT", `/bets/${doyenne.id}`, { stake: 2 });
+    await call(1, "PUT", `/games/2027/bets/${doyenne.id}`, { stake: 2 });
 
     now = new Date("2027-05-02T07:00:00Z");
     expect(await checkDeaths(env, deps)).toBe(0);
@@ -213,8 +253,18 @@ describe("worker", () => {
     expect(sent[0]!.text).toContain("Joueur 1 : +2 pts");
 
     expect(await checkDeaths(env, deps)).toBe(0);
-    const { json: after } = await call(1, "GET", "/game");
+    const { json: after } = await call(1, "GET", "/games/2027");
     expect(after.people.find((p) => p.name === "Doyenne")!.deathDate).toBe("2027-05-01");
+  });
+
+  it("finds the Wikidata id of people imported with only a Wikipedia link", async () => {
+    await addPerson(1, "Cadet", "1950-06-01");
+    const { id } = (await call(1, "GET", "/games/2027")).json.people[0]!;
+    await env.DB.prepare("UPDATE people SET wiki_url = 'https://fr.wikipedia.org/wiki/Cadet' WHERE id = ?1").bind(id).run();
+    now = new Date("2027-05-02T07:00:00Z");
+    wikidataDeaths.set("Q5", "2027-05-01");
+    expect(await checkDeaths(env, deps)).toBe(1);
+    expect(sent[0]!.text).toContain("Cadet");
   });
 
   it("ignores Wikidata deaths outside the game year", async () => {
@@ -223,6 +273,67 @@ describe("worker", () => {
     wikidataDeaths.set("Q1", "2028-01-02");
     expect(await checkDeaths(env, deps)).toBe(0);
     expect(sent).toEqual([]);
+  });
+
+  it("opens next year's game before January 1st, and only that one", async () => {
+    now = new Date("2026-12-10T12:00:00Z");
+    const { json: games } = (await call(1, "GET", "/games")) as unknown as { json: { years: number[] } };
+    expect(games.years).toEqual([2027, 2026]);
+    expect((await call(1, "GET", "/games/2028")).json.error).toBe("year_unavailable");
+    expect((await call(1, "GET", "/games/2020")).json.error).toBe("year_unavailable");
+
+    const { json } = await call(1, "GET", "/games/2027");
+    expect(json.game).toMatchObject({ phase: "before", open: true });
+    expect((await addPerson(1, "Cadet", "1950-06-01")).status).toBe(201);
+    const id = (await call(1, "GET", "/games/2027")).json.people[0]!.id;
+    expect((await call(1, "PUT", `/games/2027/bets/${id}`, { stake: 3 })).status).toBe(200);
+    expect((await call(1, "GET", "/games/2026")).json.game.open).toBe(false);
+  });
+
+  it("removes a person who dies before the game starts and gives the stakes back", async () => {
+    now = new Date("2026-12-10T12:00:00Z");
+    await addPerson(1, "Doyenne", "1930-03-01", "https://fr.wikipedia.org/wiki/Doyenne");
+    await addPerson(1, "Cadet", "1950-06-01");
+    const people = (await call(1, "GET", "/games/2027")).json.people;
+    const [doyenne, cadet] = ["Doyenne", "Cadet"].map((n) => people.find((p) => p.name === n)!);
+    await call(1, "PUT", `/games/2027/bets/${doyenne!.id}`, { stake: 15 });
+    await call(1, "PUT", `/games/2027/bets/${cadet!.id}`, { stake: 5 });
+
+    // By hand…
+    const { json } = await call(1, "POST", `/games/2027/people/${cadet!.id}/death`, { deathDate: "2026-12-09" });
+    expect(json.people.map((p) => p.name)).toEqual(["Doyenne"]);
+    expect(json.bets.map((b) => b.stake)).toEqual([15]);
+
+    // …and from Wikidata, with an announcement.
+    wikidataDeaths.set("Q1", "2026-12-10");
+    expect(await checkDeaths(env, deps)).toBe(1);
+    expect(sent[0]!.text).toContain("avant le début de la partie 2027");
+    const after = (await call(1, "GET", "/games/2027")).json;
+    expect(after.people).toEqual([]);
+    expect(after.bets).toEqual([]);
+  });
+
+  it("lets a member claim an imported player and their bets, once", async () => {
+    await addPerson(1, "Cadet", "1950-06-01");
+    const game = (await call(1, "GET", "/games/2027")).json.game;
+    const personId = (await call(1, "GET", "/games/2027")).json.people[0]!.id;
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO players (game_id, user_id, name) VALUES (?1, -1, 'Importé')").bind(game.id),
+      env.DB.prepare("INSERT INTO bets (game_id, user_id, person_id, stake) VALUES (?1, -1, ?2, 4)").bind(game.id, personId),
+    ]);
+    const before = (await call(2, "GET", "/games/2027")).json;
+    expect(before.me.isPlayer).toBe(false);
+    expect(before.ranking.map((p) => p.playerId)).toEqual([-1]);
+
+    expect((await call(2, "POST", "/games/2027/players/1/claim")).json.error).toBe("not_claimable");
+    const { json } = await call(2, "POST", "/games/2027/players/-1/claim");
+    expect(json.me.isPlayer).toBe(true);
+    expect(json.ranking).toMatchObject([{ playerId: 2, name: "Importé", stake: 4 }]);
+    expect((await call(1, "POST", "/games/2027/players/-1/claim")).json.error).toBe("not_claimable");
+
+    // A player cannot claim a second imported player.
+    await env.DB.prepare("INSERT INTO players (game_id, user_id, name) VALUES (?1, -2, 'Autre')").bind(game.id).run();
+    expect((await call(2, "POST", "/games/2027/players/-2/claim")).json.error).toBe("already_player");
   });
 
   it("rejects webhook calls without the secret token", async () => {

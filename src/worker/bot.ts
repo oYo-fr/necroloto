@@ -38,7 +38,12 @@ export function createBot(env: Env, deps: Deps): Bot {
     }
     const { game, today } = await currentGame(ctx);
     const state = buildGameState(game, await db.listPeople(env.DB, game.id), [], [], today);
-    await ctx.reply(`🎲 <b>Nécroloto ${game.year}</b>\n${phaseText(state.game.phase, game.year)}`, {
+    let text = `🎲 <b>Nécroloto ${game.year}</b>\n${phaseText(state.game.phase, game.year)}`;
+    // In December, the next game is open for preparation.
+    if (today.slice(5, 7) === "12") {
+      text += `\n\n🆕 La partie ${game.year + 1} est ouverte : ajoutez des People et pariez jusqu'au 15 janvier.`;
+    }
+    await ctx.reply(text, {
       parse_mode: "HTML",
       // Telegram allows web_app buttons only in private chats: a t.me link opens the Mini App in groups.
       reply_markup: new InlineKeyboard().url("Ouvrir le Nécroloto", miniAppUrl(env, ctx.chat!.id)),

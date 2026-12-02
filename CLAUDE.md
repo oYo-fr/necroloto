@@ -13,8 +13,12 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
 
 - Paris visibles par tous les joueurs, même pendant la phase de lancement.
 - Phase de lancement du 1er au 15 janvier : tout joueur peut ajouter et modifier des People
-  et parier.
-  Le 15 janvier, les paris et les cotes sont figés.
+  et parier. La partie de l'année suivante est ouverte dès avant le 1er janvier (préparation),
+  avec les mêmes droits. Le 15 janvier, les paris et les cotes sont figés.
+- Une People qui meurt avant le début de sa partie en est retirée et les mises sont rendues.
+- La Mini App permet de changer d'année (parties existantes, année en cours et suivante).
+- L'Excel 2026 est importé (2 décembre 2026) dans la partie 2026 du groupe « Le club des 7 ».
+  Les joueurs importés ont un id négatif jusqu'à ce qu'un membre les revendique (« C'est moi »).
 - Interface : Mini App Telegram avec onglets (People, Mes paris, Stats et classement),
   plus des commandes de bot dans le groupe.
 - Langage : TypeScript.
@@ -35,7 +39,6 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
 
 ## Points à trancher
 
-- L'Excel 2026 sera-t-il importé dans l'application ?
 - Qui compte comme joueur pour la cote ? Choix actuel : tout membre du groupe ayant au moins
   un pari (dans l'Excel, les joueurs étaient les colonnes du fichier).
 
@@ -79,13 +82,17 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   vérifie l'appartenance au groupe avec `getChatMember`, en cache 24 h.
 - Tests du Worker sous Node, avec un faux D1 sur `node:sqlite` (`test/helpers/d1.ts`) :
   `@cloudflare/vitest-pool-workers` ne supporte pas encore vitest 5.
+- Import d'une partie depuis un tableur : `scripts/import-game.ts` (voir son en-tête). Le JSON
+  et le SQL générés vont dans `data/private/` (vrais prénoms, gitignoré).
+- Wikimedia renvoie des 429 aux rafales de requêtes : toujours grouper (50 titres ou ids par
+  appel, `lookupWikipediaMany`). Le cron complète les ids Wikidata manquants depuis les liens.
 - Déploiement : [docs/deploiement.md](docs/deploiement.md). Worker en ligne sur
   `https://necroloto.yoann-diguet.workers.dev`, bot `@necrolobot`, Mini App
   `https://t.me/necrolobot/necrolobot` (nom court `necrolobot`).
 - Le conteneur définit `TELEGRAM_*` et `CLOUDFLARE_*` vides : pour wrangler, charger `.env`
   avec `set -a && . ./.env && set +a` (`node --env-file` ne remplace pas une variable déjà
   définie).
-- Commandes : `npm test`, `npm run typecheck` (Worker et Mini App), `npm run web:dev`,
+- Commandes : `npm test`, `npm run typecheck` (Worker et Mini App), `npm run web:dev`, `npx tsx` pour les scripts,
   `npm run deploy` (construit la Mini App puis déploie).
 
 ## Particularités connues de l'Excel (non reproduites)

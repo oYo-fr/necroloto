@@ -18,7 +18,7 @@ export function formatDate(date: IsoDate): string {
 export function phaseText(phase: Phase, year: number): string {
   switch (phase) {
     case "before":
-      return `La partie ${year} commence le 1er janvier.`;
+      return `Préparation de la partie ${year} : ajoutez des People et pariez jusqu'au 15 janvier ${year} inclus.`;
     case "launch":
       return `Phase de lancement : ajoutez des People et pariez jusqu'au 15 janvier ${year} inclus.`;
     case "running":
@@ -40,12 +40,20 @@ export function rankingText(state: GameState): string {
 /** Announces a death to the group, with what each bet on that person pays. */
 export function deathText(state: GameState, personId: number): string {
   const person = state.people.find((p) => p.id === personId)!;
-  const head = `💀 Décès de <b>${html(person.name)}</b> le ${formatDate(person.deathDate!)}, à ${person.age} ans au 15 janvier.`;
+  const head = `💀 ${state.game.year} · Décès de <b>${html(person.name)}</b> le ${formatDate(person.deathDate!)}, à ${person.age} ans au 15 janvier.`;
   const winners = state.bets
     .filter((b) => b.personId === personId && b.gain > 0)
     .sort((a, b) => b.gain - a.gain)
     .map((b) => `• ${html(b.playerName)} : +${formatPoints(b.gain)} pts`);
   if (winners.length === 0) return `${head}\nPersonne n'avait parié dessus.`;
-  const note = state.game.phase === "launch" ? "\n(Gains provisoires : les cotes sont figées le 15 janvier.)" : "";
+  const note = state.game.open ? "\n(Gains provisoires : les cotes sont figées le 15 janvier.)" : "";
   return [head, ...winners].join("\n") + note;
+}
+
+/** A person died before their game started: they leave it and the stakes come back. */
+export function voidedDeathText(name: string, deathDate: IsoDate, year: number): string {
+  return (
+    `💀 Décès de <b>${html(name)}</b> le ${formatDate(deathDate)}, avant le début de la partie ${year} : ` +
+    `retiré·e de la liste, les mises sont rendues.`
+  );
 }

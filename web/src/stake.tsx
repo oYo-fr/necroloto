@@ -1,6 +1,5 @@
 import type { GameResponse } from "../../src/shared/api";
 import type { Actions } from "./app";
-import { api } from "./api";
 
 /** The caller's stake still available, out of the game budget. */
 export function available(state: GameResponse): number {
@@ -11,7 +10,7 @@ export function available(state: GameResponse): number {
 export function StakeStepper(props: { state: GameResponse; personId: number; actions: Actions }) {
   const { state, personId, actions } = props;
   const stake = state.bets.find((b) => b.playerId === state.me.id && b.personId === personId)?.stake ?? 0;
-  const set = (value: number) => actions.run(() => api.setBet(personId, value));
+  const set = (value: number) => actions.run(() => actions.game.setBet(personId, value));
   return (
     <div class="stepper" aria-label="Ma mise">
       <button disabled={actions.busy || stake === 0} onClick={() => set(stake - 1)} aria-label="Retirer un point">

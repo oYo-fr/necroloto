@@ -69,24 +69,70 @@ async function getEntities(fetchFn: Fetch, ids: string[], props: string): Promis
 
 /** Name, birth and death dates of the person a Wikipedia article is about. */
 export async function lookupWikipedia(url: string, fetchFn: Fetch = fetch): Promise<WikiPerson | null> {
-  const page = parseWikipediaUrl(url);
-  if (!page) return null;
-  const query =
-    `https://${page.lang}.wikipedia.org/w/api.php?action=query&format=json&redirects=1` +
-    `&prop=pageprops&ppprop=wikibase_item&titles=${encodeURIComponent(page.title)}`;
-  const data = await getJson(fetchFn, query);
-  const pages = Object.values<any>(data.query?.pages ?? {});
-  const qid: unknown = pages[0]?.pageprops?.wikibase_item;
-  if (typeof qid !== "string") return null;
+  return (await lookupWikipediaMany([url], fetchFn)).get(url) ?? null;
+}
 
-  const entity = (await getEntities(fetchFn, [qid], "labels|claims"))[qid];
-  if (!entity || entity.missing !== undefined) return null;
-  return {
-    wikidataId: qid,
-    name: entity.labels?.[page.lang]?.value ?? entity.labels?.fr?.value ?? entity.labels?.en?.value ?? null,
-    birthDate: claimDate(entity.claims, "P569"),
-    deathDate: claimDate(entity.claims, "P570"),
+interface PagesQuery {
+  query?: {
+    normalized?: { from: string; to: string }[];
+    redirects?: { from: string; to: string }[];
+    pages?: Record<string, { title: string; pageprops?: { wikibase_item?: string } }>;
   };
+}
+
+/**
+ * Same as lookupWikipedia for many links, in a few requests: Wikipedia and Wikidata
+ * both take 50 titles or ids per call, and answer 429 to bursts of single requests.
+ */
+export async function lookupWikipediaMany(
+  urls: string[],
+  fetchFn: Fetch = fetch,
+): Promise<Map<string, WikiPerson | null>> {
+  const result = new Map<string, WikiPerson | null>(urls.map((u) => [u, null]));
+  const pages = new Map(urls.map((u) => [u, parseWikipediaUrl(u)]));
+
+  // 1. Wikipedia titles → Wikidata ids, per language.
+  const qidOf = new Map<string, string>();
+  const langs = new Set([...pages.values()].filter((p) => p !== null).map((p) => p!.lang));
+  for (const lang of langs) {
+    const titles = [...new Set([...pages.values()].filter((p) => p?.lang === lang).map((p) => p!.title))];
+    for (let i = 0; i < titles.length; i += 50) {
+      const chunk = titles.slice(i, i + 50);
+      const data: PagesQuery = await getJson(
+        fetchFn,
+        `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&redirects=1` +
+          `&prop=pageprops&ppprop=wikibase_item&titles=${chunk.map(encodeURIComponent).join("|")}`,
+      );
+      const follow = (list: { from: string; to: string }[] | undefined, title: string) =>
+        list?.find((n) => n.from === title)?.to ?? title;
+      const byTitle = new Map(Object.values(data.query?.pages ?? {}).map((p) => [p.title, p.pageprops?.wikibase_item]));
+      for (const title of chunk) {
+        const final = follow(data.query?.redirects, follow(data.query?.normalized, title));
+        const qid = byTitle.get(final);
+        if (qid) qidOf.set(`${lang}:${title}`, qid);
+      }
+    }
+  }
+
+  // 2. Wikidata ids → labels and dates.
+  const ids = [...new Set(qidOf.values())];
+  const entities: Record<string, Entity> = {};
+  for (let i = 0; i < ids.length; i += 50) {
+    Object.assign(entities, await getEntities(fetchFn, ids.slice(i, i + 50), "labels|claims"));
+  }
+
+  for (const [url, page] of pages) {
+    const qid = page && qidOf.get(`${page.lang}:${page.title}`);
+    const entity = qid ? entities[qid] : undefined;
+    if (!qid || !entity || entity.missing !== undefined) continue;
+    result.set(url, {
+      wikidataId: qid,
+      name: entity.labels?.[page.lang]?.value ?? entity.labels?.fr?.value ?? entity.labels?.en?.value ?? null,
+      birthDate: claimDate(entity.claims, "P569"),
+      deathDate: claimDate(entity.claims, "P570"),
+    });
+  }
+  return result;
 }
 
 /** Death dates found on Wikidata for the given ids; ids without a known death are left out. */

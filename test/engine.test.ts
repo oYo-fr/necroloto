@@ -3,6 +3,7 @@ import {
   ageAt,
   canAddPerson,
   canRecordDeath,
+  deathOutcome,
   canEditPerson,
   canSetBet,
   computeGame,
@@ -122,8 +123,10 @@ describe("rules", () => {
   const deadBefore: Person = { id: "o", name: "O", birthDate: "1930-01-01", deathDate: "2025-11-01" };
   const launch = "2026-01-10";
 
-  it("allows adding and editing people only during launch", () => {
+  it("allows adding and editing people until January 15th, also before the game starts", () => {
     expect(canAddPerson(config, launch, alive)).toEqual({ ok: true });
+    expect(canAddPerson(config, "2025-12-02", alive)).toEqual({ ok: true });
+    expect(canSetBet(config, "2025-12-02", alive, [], 3)).toEqual({ ok: true });
     expect(canAddPerson(config, "2026-01-16", alive)).toEqual({ ok: false, error: "not_in_launch_phase" });
     expect(canAddPerson(config, launch, deadBefore)).toEqual({ ok: false, error: "person_died_before_game" });
     expect(canEditPerson(config, launch, alive)).toEqual({ ok: true });
@@ -155,7 +158,10 @@ describe("rules", () => {
     const today = "2026-06-10";
     expect(canRecordDeath(config, today, alive, "2026-06-09")).toEqual({ ok: true });
     expect(canRecordDeath(config, today, alive, "2026-06-11")).toEqual({ ok: false, error: "invalid_date" });
-    expect(canRecordDeath(config, today, alive, "2025-12-31")).toEqual({ ok: false, error: "death_outside_game" });
+    expect(canRecordDeath(config, today, alive, "2025-12-31")).toEqual({ ok: true });
+    expect(deathOutcome(config, "2025-12-31")).toBe("voids");
+    expect(deathOutcome(config, "2026-01-01")).toBe("pays");
+    expect(deathOutcome(config, "2027-01-01")).toBe("outside");
     expect(canRecordDeath(config, "2027-01-03", alive, "2027-01-02")).toEqual({ ok: false, error: "death_outside_game" });
     expect(canRecordDeath(config, today, deadInLaunch, "2026-06-09")).toEqual({ ok: false, error: "person_died" });
   });

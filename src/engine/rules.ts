@@ -1,4 +1,4 @@
-import { gameEnd, gameStart, phaseOn } from "./dates.js";
+import { gameEnd, gameStart, isOpen } from "./dates.js";
 import { diedDuringGame } from "./scoring.js";
 import type { Bet, GameConfig, IsoDate, Person } from "./types.js";
 
@@ -17,17 +17,17 @@ export type RuleCheck = { ok: true } | { ok: false; error: RuleError };
 const ok: RuleCheck = { ok: true };
 const fail = (error: RuleError): RuleCheck => ({ ok: false, error });
 
-/** People can be added during the launch phase, if they were alive when the game started. */
+/** People can be added until January 15th, if they were alive when the game started. */
 export function canAddPerson(config: GameConfig, today: IsoDate, person: Person): RuleCheck {
-  if (phaseOn(config, today) !== "launch") return fail("not_in_launch_phase");
+  if (!isOpen(config, today)) return fail("not_in_launch_phase");
   if (person.deathDate && !diedDuringGame(config, person)) return fail("person_died_before_game");
   if (person.deathDate) return fail("person_died");
   return ok;
 }
 
-/** People can be edited during the launch phase, unless they already died. */
+/** People can be edited until January 15th, unless they already died. */
 export function canEditPerson(config: GameConfig, today: IsoDate, person: Person): RuleCheck {
-  if (phaseOn(config, today) !== "launch") return fail("not_in_launch_phase");
+  if (!isOpen(config, today)) return fail("not_in_launch_phase");
   if (person.deathDate) return fail("person_died");
   return ok;
 }
@@ -44,7 +44,7 @@ export function canSetBet(
   playerBets: readonly Bet[],
   stake: number,
 ): RuleCheck {
-  if (phaseOn(config, today) !== "launch") return fail("not_in_launch_phase");
+  if (!isOpen(config, today)) return fail("not_in_launch_phase");
   if (!person) return fail("unknown_person");
   if (person.deathDate) return fail("person_died");
   if (!Number.isInteger(stake) || stake < 0) return fail("invalid_stake");
@@ -56,8 +56,23 @@ export function canSetBet(
 }
 
 /**
+ * What a death on `deathDate` does to a game:
+ * - "pays": during the game year, bets on the person pay out;
+ * - "voids": before the game started, the person leaves the game and stakes are given back;
+ * - "outside": after the game year, nothing.
+ */
+export type DeathOutcome = "pays" | "voids" | "outside";
+
+export function deathOutcome(config: GameConfig, deathDate: IsoDate): DeathOutcome {
+  if (deathDate < gameStart(config)) return "voids";
+  if (deathDate > gameEnd(config)) return "outside";
+  return "pays";
+}
+
+/**
  * Checks that `person` may be recorded as dead on `deathDate`, by hand or by the
- * Wikidata check. Only deaths during the game year count, and not in the future.
+ * Wikidata check. The date cannot be in the future, and a death after the game
+ * year does not count.
  */
 export function canRecordDeath(
   config: GameConfig,
@@ -67,8 +82,6 @@ export function canRecordDeath(
 ): RuleCheck {
   if (person.deathDate) return fail("person_died");
   if (deathDate > today || deathDate < person.birthDate) return fail("invalid_date");
-  if (deathDate < gameStart(config) || deathDate > gameEnd(config)) {
-    return fail("death_outside_game");
-  }
+  if (deathOutcome(config, deathDate) === "outside") return fail("death_outside_game");
   return ok;
 }

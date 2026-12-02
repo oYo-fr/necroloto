@@ -43,6 +43,16 @@ Mini App et ses fichiers statiques. Les données sont dans une base D1.
   Les nouveaux fichiers peuvent mettre quelques secondes à être servis.
 - Nouvelle migration : ajouter `migrations/000N_nom.sql`, puis `npm run db:migrate:remote`.
 
+## Importer une partie depuis un tableur
+
+Préparer un JSON dans `data/private/` (format décrit en tête de `scripts/import-game.ts`),
+vérifier que la partie visée est vide, puis :
+
+```sh
+npx tsx scripts/import-game.ts data/private/import-2026.json <id du groupe> > data/private/import-2026.sql
+npx wrangler d1 execute necroloto --remote --file data/private/import-2026.sql
+```
+
 ## En local
 
 Pour travailler sur l'interface, sans Telegram ni Cloudflare :

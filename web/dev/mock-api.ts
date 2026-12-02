@@ -2,8 +2,9 @@
  * Development only: serves /api from the real Worker code, on an in-memory database
  * seeded with fictional players and people, so the Mini App runs outside Telegram.
  *
- * The page's query string picks the viewpoint: `?as=2` plays as another player,
- * `?date=2027-03-01` moves the clock (launch phase by default).
+ * Seeded with a 2026 game in progress, imported from a spreadsheet (players to claim),
+ * and a 2027 game in preparation. The page's query string picks the viewpoint:
+ * `?as=2` plays as another player, `?date=2027-01-08` moves the clock.
  */
 import { createHmac } from "node:crypto";
 import type { Plugin } from "vite";
@@ -16,7 +17,7 @@ import { createTestD1 } from "../../test/helpers/d1.js";
 const TOKEN = "0:dev";
 const CHAT_ID = -1;
 const PLAYERS = ["Moi", "Camille", "Dominique", "Alex"];
-const DEFAULT_DATE = "2027-01-08";
+const DEFAULT_DATE = "2026-12-10";
 
 function initData(userId: number, nowMs: number): string {
   const fields: Record<string, string> = {
@@ -44,6 +45,7 @@ export function mockApi(): Plugin {
     now: () => now,
     isChatMember: async () => true,
     lookupWikipedia: (url) => lookupWikipedia(url),
+    lookupWikipediaMany: async (urls) => new Map(urls.map((u) => [u, null])),
     fetchDeathDates: async () => new Map(),
     sendMessage: async () => {},
   };
@@ -68,15 +70,30 @@ export function mockApi(): Plugin {
       ["Edmond Casse-Cou", "1960-09-30"],
       ["Fanny Imprudente", "1982-05-17"],
     ];
-    for (const [name, birthDate] of people) await call(1, "POST", "/people", { name, birthDate });
+    // 2026: filled during launch by players 2 to 4, then handed over as an import
+    // (negative ids) that "Moi" can claim.
+    now = new Date("2026-01-08T12:00:00Z");
+    for (const [name, birthDate] of people) await call(2, "POST", "/games/2026/people", { name, birthDate });
     const bets: [number, number, number][] = [
       [2, 1, 5], [2, 4, 10], [2, 6, 2],
       [3, 1, 8], [3, 2, 8], [3, 3, 4],
       [4, 4, 6], [4, 5, 6], [4, 1, 3],
-      [1, 2, 4],
     ];
-    for (const [user, person, stake] of bets) await call(user, "PUT", `/bets/${person}`, { stake });
-    await call(1, "POST", "/people/2/death", { deathDate: "2027-01-05" });
+    for (const [user, person, stake] of bets) await call(user, "PUT", `/games/2026/bets/${person}`, { stake });
+    now = new Date("2026-06-01T12:00:00Z");
+    await call(2, "POST", "/games/2026/people/2/death", { deathDate: "2026-05-05" });
+    for (const user of [2, 3, 4]) {
+      await env.DB.batch([
+        env.DB.prepare("UPDATE bets SET user_id = ?1 WHERE user_id = ?2").bind(-user, user),
+        env.DB.prepare("UPDATE players SET user_id = ?1 WHERE user_id = ?2").bind(-user, user),
+      ]);
+    }
+
+    // 2027: in preparation.
+    now = new Date(`${DEFAULT_DATE}T12:00:00Z`);
+    await call(3, "POST", "/games/2027/people", { name: "Augustine Centenaire", birthDate: "1925-04-02" });
+    await call(3, "POST", "/games/2027/people", { name: "Gédéon Téméraire", birthDate: "1970-01-01" });
+    await call(3, "PUT", "/games/2027/bets/8", { stake: 5 });
   }
   const seeded = seed();
 

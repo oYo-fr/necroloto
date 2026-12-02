@@ -11,7 +11,7 @@ type Sort = "name" | "score" | "bets";
 export function PeopleTab({ state, actions }: { state: GameResponse; actions: Actions }) {
   const [adding, setAdding] = useState(false);
   const [sort, setSort] = useState<Sort>("name");
-  const launch = state.game.phase === "launch";
+  const open = state.game.open;
 
   const people = [...state.people].sort((a, b) =>
     sort === "score"
@@ -23,17 +23,17 @@ export function PeopleTab({ state, actions }: { state: GameResponse; actions: Ac
 
   return (
     <section>
-      {launch && (
+      {open && (
         <div class="budget-line">
           Disponible : <b>{available(state)}</b> / {state.game.budget} points
         </div>
       )}
-      {launch &&
+      {open &&
         (adding ? (
           <PersonEditor
             actions={actions}
             onDone={() => setAdding(false)}
-            save={(form) => api.addPerson(form)}
+            save={(form) => actions.game.addPerson(form)}
             submitLabel="Ajouter"
           />
         ) : (
@@ -61,7 +61,7 @@ export function PeopleTab({ state, actions }: { state: GameResponse; actions: Ac
 
       {people.length === 0 && (
         <p class="empty">
-          {launch ? "Aucune People pour l'instant : ajoutez la première !" : "Aucune People dans cette partie."}
+          {open ? "Aucune People pour l'instant : ajoutez la première !" : "Aucune People dans cette partie."}
         </p>
       )}
       {people.map((p) => (
@@ -73,7 +73,7 @@ export function PeopleTab({ state, actions }: { state: GameResponse; actions: Ac
 
 function PersonCard({ person, state, actions }: { person: PersonView; state: GameResponse; actions: Actions }) {
   const [mode, setMode] = useState<"view" | "edit" | "death">("view");
-  const { phase } = state.game;
+  const { phase, open } = state.game;
   const dead = !!person.deathDate;
   const bets = state.bets.filter((b) => b.personId === person.id).sort((a, b) => b.stake - a.stake);
 
@@ -89,7 +89,7 @@ function PersonCard({ person, state, actions }: { person: PersonView; state: Gam
             person.name
           )}
         </h2>
-        {phase === "launch" && !dead && <StakeStepper state={state} personId={person.id} actions={actions} />}
+        {open && !dead && <StakeStepper state={state} personId={person.id} actions={actions} />}
       </div>
       <p class="meta">
         {person.age} ans · NecroScore <b>{person.necroScore}</b> · cote <b>{fmtOdds(person.odds)}</b>
@@ -110,12 +110,12 @@ function PersonCard({ person, state, actions }: { person: PersonView; state: Gam
 
       {!dead && mode === "view" && (
         <div class="card-actions">
-          {phase === "launch" && (
+          {open && (
             <button class="link" onClick={() => setMode("edit")}>
               Modifier
             </button>
           )}
-          {(phase === "launch" || phase === "running") && (
+          {phase !== "over" && (
             <button class="link danger" onClick={() => setMode("death")}>
               Signaler le décès
             </button>
@@ -127,7 +127,7 @@ function PersonCard({ person, state, actions }: { person: PersonView; state: Gam
           initial={person}
           actions={actions}
           onDone={() => setMode("view")}
-          save={(form) => api.editPerson(person.id, form)}
+          save={(form) => actions.game.editPerson(person.id, form)}
           submitLabel="Enregistrer"
         />
       )}
@@ -228,7 +228,7 @@ function DeathEditor(props: { person: PersonView; state: GameResponse; actions: 
   const [date, setDate] = useState(props.state.game.today);
   async function submit(e: Event) {
     e.preventDefault();
-    if (await props.actions.run(() => api.recordDeath(props.person.id, date))) props.onDone();
+    if (await props.actions.run(() => props.actions.game.recordDeath(props.person.id, date))) props.onDone();
   }
   return (
     <form class="editor" onSubmit={submit}>
@@ -237,13 +237,17 @@ function DeathEditor(props: { person: PersonView; state: GameResponse; actions: 
         <input
           type="date"
           required
-          min={`${props.state.game.year}-01-01`}
+          min={props.person.birthDate}
           max={props.state.game.today}
           value={date}
           onInput={(e) => setDate(e.currentTarget.value)}
         />
       </label>
-      <p class="hint">Le bot vérifie aussi chaque jour les décès sur Wikidata.</p>
+      <p class="hint">
+        {props.state.game.phase === "before"
+          ? `Un décès avant le 1er janvier retire cette People de la partie ${props.state.game.year} et rend les mises.`
+          : "Le bot vérifie aussi chaque jour les décès sur Wikidata."}
+      </p>
       <div class="row end">
         <button type="button" class="link" onClick={props.onDone}>
           Annuler

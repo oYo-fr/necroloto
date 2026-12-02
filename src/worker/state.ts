@@ -1,4 +1,4 @@
-import { computeGame, phaseOn, refDate, type IsoDate } from "../engine/index.js";
+import { computeGame, isOpen, phaseOn, refDate, type IsoDate } from "../engine/index.js";
 import { gameConfig, toPerson, type GameRow, type PersonRow, type PlayerRow } from "./db.js";
 import type { Bet } from "../engine/index.js";
 import type { GameState } from "../shared/api.js";
@@ -28,6 +28,7 @@ export function buildGameState(
       budget: game.budget,
       chatTitle: game.chat_title,
       phase,
+      open: isOpen(config, today),
       today,
       refDate: refDate(config),
     },

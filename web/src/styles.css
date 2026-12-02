@@ -42,15 +42,23 @@ input {
   color: var(--hint);
 }
 
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .header h1 {
   margin: 0;
   font-size: 22px;
   letter-spacing: 0.02em;
 }
+.years {
+  display: flex;
+  gap: 4px;
+}
 .header .chat {
-  font-weight: 400;
   color: var(--hint);
-  font-size: 16px;
 }
 .phase {
   margin: 4px 0 0;
@@ -362,4 +370,31 @@ button:disabled {
   background: var(--danger);
   color: #fff;
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.3);
+}
+
+.imported {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--hint);
+}
+
+.claim {
+  margin-bottom: 8px;
+  padding: 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--section);
+}
+.claim p {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.claim-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.claim .chip {
+  font-size: 15px;
+  padding: 5px 14px;
 }

@@ -2,6 +2,7 @@ import type { GameResponse } from "../../src/shared/api";
 import type { Actions } from "./app";
 import { fmtOdds, fmtPoints } from "./format";
 import { available, StakeStepper } from "./stake";
+import { ClaimBanner } from "./claim";
 
 export function MyBetsTab(props: { state: GameResponse; actions: Actions; onBrowse(): void }) {
   const { state, actions } = props;
@@ -9,10 +10,11 @@ export function MyBetsTab(props: { state: GameResponse; actions: Actions; onBrow
   const people = new Map(state.people.map((p) => [p.id, p]));
   const staked = mine.reduce((t, b) => t + b.stake, 0);
   const gains = mine.reduce((t, b) => t + b.gain, 0);
-  const launch = state.game.phase === "launch";
+  const open = state.game.open;
 
   return (
     <section>
+      <ClaimBanner state={state} actions={actions} />
       <div class="stats">
         <Stat label="Gains" value={fmtPoints(gains)} strong />
         <Stat label="Misé" value={`${staked} / ${state.game.budget}`} />
@@ -22,7 +24,7 @@ export function MyBetsTab(props: { state: GameResponse; actions: Actions; onBrow
       {mine.length === 0 ? (
         <p class="empty">
           Aucun pari.{" "}
-          {launch && (
+          {open && (
             <button class="link" onClick={props.onBrowse}>
               Choisir des People
             </button>
@@ -37,7 +39,7 @@ export function MyBetsTab(props: { state: GameResponse; actions: Actions; onBrow
               <article key={bet.personId} class={person.deathDate ? "card dead" : "card"}>
                 <div class="card-head">
                   <h2>{person.name}</h2>
-                  {launch && !person.deathDate ? (
+                  {open && !person.deathDate ? (
                     <StakeStepper state={state} personId={bet.personId} actions={actions} />
                   ) : (
                     <span class="stake on">{bet.stake}</span>
@@ -46,7 +48,7 @@ export function MyBetsTab(props: { state: GameResponse; actions: Actions; onBrow
                 <p class="meta">
                   {bet.stake} × NecroScore {bet.necroScore} × cote {fmtOdds(bet.odds)} ={" "}
                   <b>{fmtPoints(bet.value)}</b>
-                  {launch && " (provisoire)"}
+                  {open && " (provisoire)"}
                 </p>
                 {person.deathDate && <p class="death">✝ Gagné : +{fmtPoints(bet.gain)} points</p>}
               </article>

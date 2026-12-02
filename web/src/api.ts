@@ -1,4 +1,4 @@
-import type { ApiErrorCode, GameResponse, WikiPerson } from "../../src/shared/api";
+import type { ApiErrorCode, GameResponse, GamesResponse, WikiPerson } from "../../src/shared/api";
 import { tg } from "./telegram";
 
 export class ApiError extends Error {
@@ -30,14 +30,25 @@ export interface PersonForm {
 }
 
 export const api = {
-  game: () => request<GameResponse>("GET", "/game"),
+  games: () => request<GamesResponse>("GET", "/games"),
   lookup: (url: string) => request<WikiPerson>("GET", `/lookup?url=${encodeURIComponent(url)}`),
-  addPerson: (form: PersonForm) => request<GameResponse>("POST", "/people", form),
-  editPerson: (id: number, form: PersonForm) => request<GameResponse>("PATCH", `/people/${id}`, form),
-  recordDeath: (id: number, deathDate: string) =>
-    request<GameResponse>("POST", `/people/${id}/death`, { deathDate }),
-  setBet: (personId: number, stake: number) => request<GameResponse>("PUT", `/bets/${personId}`, { stake }),
 };
+
+/** Calls about one game, the year shown in the Mini App. */
+export function gameApi(year: number) {
+  const base = `/games/${year}`;
+  return {
+    load: () => request<GameResponse>("GET", base),
+    addPerson: (form: PersonForm) => request<GameResponse>("POST", `${base}/people`, form),
+    editPerson: (id: number, form: PersonForm) => request<GameResponse>("PATCH", `${base}/people/${id}`, form),
+    recordDeath: (id: number, deathDate: string) =>
+      request<GameResponse>("POST", `${base}/people/${id}/death`, { deathDate }),
+    setBet: (personId: number, stake: number) => request<GameResponse>("PUT", `${base}/bets/${personId}`, { stake }),
+    claim: (playerId: number) => request<GameResponse>("POST", `${base}/players/${playerId}/claim`),
+  };
+}
+
+export type GameApi = ReturnType<typeof gameApi>;
 
 const messages: Record<ApiErrorCode | "network", string> = {
   network: "Impossible de joindre le serveur. Réessayez.",
@@ -47,7 +58,7 @@ const messages: Record<ApiErrorCode | "network", string> = {
   bad_request: "Informations incomplètes ou invalides.",
   not_found: "Introuvable.",
   duplicate_person: "Cette People est déjà dans la liste.",
-  not_in_launch_phase: "Les People et les paris ne se modifient que du 1er au 15 janvier.",
+  not_in_launch_phase: "Les People et les paris ne se modifient que jusqu'au 15 janvier.",
   person_died: "Cette People est décédée : elle et ses paris ne sont plus modifiables.",
   person_died_before_game: "Cette People est décédée avant le début de la partie.",
   invalid_stake: "Mise invalide.",
@@ -55,6 +66,9 @@ const messages: Record<ApiErrorCode | "network", string> = {
   unknown_person: "People inconnue.",
   invalid_date: "Date invalide.",
   death_outside_game: "Seuls les décès survenus pendant l'année de la partie comptent.",
+  year_unavailable: "Cette année n'est pas disponible.",
+  already_player: "Vous avez déjà vos propres paris dans cette partie.",
+  not_claimable: "Ce joueur est déjà associé à un membre du groupe.",
 };
 
 export function errorMessage(err: unknown): string {

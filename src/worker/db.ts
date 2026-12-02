@@ -62,8 +62,19 @@ export async function getOrCreateGame(
   return game!;
 }
 
-export function getGame(db: D1Database, id: number): Promise<GameRow | null> {
-  return db.prepare("SELECT * FROM games WHERE id = ?1").bind(id).first<GameRow>();
+export function findGame(db: D1Database, chatId: number, year: number): Promise<GameRow | null> {
+  return db
+    .prepare("SELECT * FROM games WHERE chat_id = ?1 AND year = ?2")
+    .bind(chatId, year)
+    .first<GameRow>();
+}
+
+export async function listGameYears(db: D1Database, chatId: number): Promise<number[]> {
+  const { results } = await db
+    .prepare("SELECT year FROM games WHERE chat_id = ?1 ORDER BY year DESC")
+    .bind(chatId)
+    .all<{ year: number }>();
+  return results.map((r) => r.year);
 }
 
 export async function listGamesOfYears(db: D1Database, years: number[]): Promise<GameRow[]> {
@@ -138,6 +149,14 @@ export async function setDeathDate(db: D1Database, personId: number, deathDate: 
     .run();
 }
 
+/** Removes a person and the bets on them, whose stakes go back to the players. */
+export async function deletePerson(db: D1Database, gameId: number, personId: number) {
+  await db.batch([
+    db.prepare("DELETE FROM bets WHERE game_id = ?1 AND person_id = ?2").bind(gameId, personId),
+    db.prepare("DELETE FROM people WHERE game_id = ?1 AND id = ?2").bind(gameId, personId),
+  ]);
+}
+
 /** True when another person of the game has the same Wikidata id or the same name. */
 export async function findDuplicate(
   db: D1Database,
@@ -170,6 +189,24 @@ export async function listAliveWithWikidata(db: D1Database, gameIds: number[]): 
   return results;
 }
 
+/** Alive people with a Wikipedia link but no Wikidata id yet (imported, or lookup failed). */
+export async function listMissingWikidata(db: D1Database, gameIds: number[]): Promise<PersonRow[]> {
+  if (gameIds.length === 0) return [];
+  const marks = gameIds.map((_, i) => `?${i + 1}`).join(", ");
+  const { results } = await db
+    .prepare(
+      `SELECT * FROM people WHERE game_id IN (${marks})
+       AND death_date IS NULL AND wikidata_id IS NULL AND wiki_url IS NOT NULL`,
+    )
+    .bind(...gameIds)
+    .all<PersonRow>();
+  return results;
+}
+
+export async function setWikidataId(db: D1Database, personId: number, wikidataId: string) {
+  await db.prepare("UPDATE people SET wikidata_id = ?2 WHERE id = ?1").bind(personId, wikidataId).run();
+}
+
 // --- Players and bets ----------------------------------------------------
 
 export async function listPlayers(db: D1Database, gameId: number): Promise<PlayerRow[]> {
@@ -192,7 +229,7 @@ export async function listBets(db: D1Database, gameId: number): Promise<Bet[]> {
   }));
 }
 
-/** Sets the player's stake on a person; 0 removes the bet. Also records the player's name. */
+/** Sets the player's stake on a person; 0 removes the bet. Records the player's name the first time. */
 export async function setBet(
   db: D1Database,
   gameId: number,
@@ -204,7 +241,7 @@ export async function setBet(
   const savePlayer = db
     .prepare(
       `INSERT INTO players (game_id, user_id, name) VALUES (?1, ?2, ?3)
-       ON CONFLICT (game_id, user_id) DO UPDATE SET name = ?3, updated_at = datetime('now')`,
+       ON CONFLICT (game_id, user_id) DO UPDATE SET updated_at = datetime('now')`,
     )
     .bind(gameId, userId, playerName);
   const saveBet =
@@ -220,6 +257,24 @@ export async function setBet(
           .prepare("DELETE FROM bets WHERE game_id = ?1 AND user_id = ?2 AND person_id = ?3")
           .bind(gameId, userId, personId);
   await db.batch([savePlayer, saveBet]);
+}
+
+export async function isPlayer(db: D1Database, gameId: number, userId: number): Promise<boolean> {
+  const row = await db
+    .prepare("SELECT 1 FROM players WHERE game_id = ?1 AND user_id = ?2")
+    .bind(gameId, userId)
+    .first();
+  return row !== null;
+}
+
+/** Gives an imported player (negative id) and their bets to a Telegram user. */
+export async function claimPlayer(db: D1Database, gameId: number, importedId: number, userId: number) {
+  await db.batch([
+    db.prepare("UPDATE bets SET user_id = ?3 WHERE game_id = ?1 AND user_id = ?2").bind(gameId, importedId, userId),
+    db
+      .prepare("UPDATE players SET user_id = ?3, updated_at = datetime('now') WHERE game_id = ?1 AND user_id = ?2")
+      .bind(gameId, importedId, userId),
+  ]);
 }
 
 // --- Membership cache ----------------------------------------------------

@@ -23,14 +23,20 @@ export function gameEnd(config: GameConfig): IsoDate {
 }
 
 /**
- * Phase of the game on `today`. The launch phase runs from January 1st to
- * January 15th inclusive; bets are frozen from January 16th.
+ * Phase of the game on `today`. "before" is the preparation before January 1st, the
+ * launch phase runs from January 1st to January 15th inclusive, and bets are frozen
+ * from January 16th.
  */
 export function phaseOn(config: GameConfig, today: IsoDate): Phase {
   if (today < gameStart(config)) return "before";
   if (today <= refDate(config)) return "launch";
   if (today <= gameEnd(config)) return "running";
   return "over";
+}
+
+/** People and bets can be added and changed until January 15th inclusive, from any earlier date. */
+export function isOpen(config: GameConfig, today: IsoDate): boolean {
+  return today <= refDate(config);
 }
 
 /** Today's date as `YYYY-MM-DD` in the given IANA time zone. */

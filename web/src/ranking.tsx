@@ -1,16 +1,19 @@
 import { useState } from "preact/hooks";
-import type { GameResponse } from "../../src/shared/api";
+import { isImportedPlayer, type GameResponse } from "../../src/shared/api";
+import type { Actions } from "./app";
+import { ClaimBanner } from "./claim";
 import { fmtOdds, fmtPoints, plural } from "./format";
 
 const medals = ["🥇", "🥈", "🥉"];
 
-export function RankingTab({ state }: { state: GameResponse }) {
+export function RankingTab({ state, actions }: { state: GameResponse; actions: Actions }) {
   const [open, setOpen] = useState<number | null>(null);
   const people = new Map(state.people.map((p) => [p.id, p]));
   const deaths = state.people.filter((p) => p.deadInGame).length;
 
   return (
     <section>
+      <ClaimBanner state={state} actions={actions} />
       <div class="stats">
         <Stat label="Joueurs" value={state.ranking.length} />
         <Stat label="People" value={state.people.length} />
@@ -30,6 +33,7 @@ export function RankingTab({ state }: { state: GameResponse }) {
             <div class="card-head">
               <h2>
                 <span class="rank">{medals[i] ?? `${i + 1}.`}</span> {player.name}
+                {isImportedPlayer(player.playerId) && <span class="imported"> · importé</span>}
               </h2>
               <span class="gains">{fmtPoints(player.gains)} pts</span>
             </div>

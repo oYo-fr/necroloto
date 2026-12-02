@@ -4,21 +4,23 @@ import {
   canEditPerson,
   canRecordDeath,
   canSetBet,
+  deathOutcome,
   todayIn,
   type IsoDate,
   type RuleCheck,
 } from "../engine/index.js";
+import type { ApiErrorCode, GameResponse, GamesResponse } from "../shared/api.js";
+import { isImportedPlayer } from "../shared/api.js";
 import { displayName, verifyInitData, type TelegramUser } from "./auth.js";
 import * as db from "./db.js";
 import type { Deps } from "./deps.js";
 import type { Env } from "./env.js";
-import type { ApiErrorCode, GameResponse } from "../shared/api.js";
 import { buildGameState } from "./state.js";
 import { parseWikipediaUrl } from "./wikidata.js";
 
 type AppEnv = {
   Bindings: Env;
-  Variables: { user: TelegramUser; chatId: number; today: IsoDate };
+  Variables: { user: TelegramUser; chatId: number; today: IsoDate; game: db.GameRow };
 };
 
 /** A membership check stays valid this long before Telegram is asked again. */
@@ -29,8 +31,7 @@ type ApiError = ApiErrorCode;
 type Assert<T extends true> = T;
 export type RuleErrorsAreApiErrors = Assert<Extract<RuleCheck, { ok: false }>["error"] extends ApiError ? true : false>;
 
-const fail = (c: Context, error: ApiError, status: 400 | 401 | 403 | 404 | 409) =>
-  c.json({ error }, status);
+const fail = (c: Context, error: ApiError, status: 400 | 401 | 403 | 404 | 409) => c.json({ error }, status);
 
 function isIsoDate(value: unknown): value is IsoDate {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -47,9 +48,11 @@ async function readJson(c: Context): Promise<Record<string, unknown> | null> {
   }
 }
 
-function parseId(value: string): number | null {
-  return /^\d{1,15}$/.test(value) ? Number(value) : null;
+function parseId(value: string | undefined): number | null {
+  return value && /^-?\d{1,15}$/.test(value) ? Number(value) : null;
 }
+
+const currentYear = (today: IsoDate) => Number(today.slice(0, 4));
 
 export function createApi(deps: Deps) {
   const api = new Hono<AppEnv>();
@@ -80,16 +83,48 @@ export function createApi(deps: Deps) {
     await next();
   });
 
-  const currentGame = (c: Context<AppEnv>) =>
-    db.getOrCreateGame(c.env.DB, c.var.chatId, Number(c.var.today.slice(0, 4)));
+  /** Years to offer: the games of the group, plus this year's and next year's. */
+  api.get("/games", async (c) => {
+    const year = currentYear(c.var.today);
+    const years = new Set([...(await db.listGameYears(c.env.DB, c.var.chatId)), year, year + 1]);
+    return c.json({ years: [...years].sort((a, b) => b - a), currentYear: year } satisfies GamesResponse);
+  });
 
-  async function gameState(c: Context<AppEnv>, game: db.GameRow): Promise<GameResponse> {
-    const [people, bets, players] = await Promise.all([
-      db.listPeople(c.env.DB, game.id),
-      db.listBets(c.env.DB, game.id),
-      db.listPlayers(c.env.DB, game.id),
+  /** Prefills the person form from a Wikipedia link. */
+  api.get("/lookup", async (c) => {
+    const url = c.req.query("url") ?? "";
+    if (!parseWikipediaUrl(url)) return fail(c, "bad_request", 400);
+    const person = await deps.lookupWikipedia(url).catch(() => null);
+    return person ? c.json(person) : fail(c, "not_found", 404);
+  });
+
+  // --- One game: /games/:year/... -----------------------------------------
+
+  const game = new Hono<AppEnv>();
+
+  // Past games must exist; this year's and next year's are created on first visit.
+  game.use("*", async (c, next) => {
+    const year = parseId(c.req.param("year"));
+    const thisYear = currentYear(c.var.today);
+    if (year === null || year > thisYear + 1) return fail(c, "year_unavailable", 404);
+    const row =
+      year >= thisYear
+        ? await db.getOrCreateGame(c.env.DB, c.var.chatId, year)
+        : await db.findGame(c.env.DB, c.var.chatId, year);
+    if (!row) return fail(c, "year_unavailable", 404);
+    c.set("game", row);
+    await next();
+  });
+
+  async function gameState(c: Context<AppEnv>): Promise<GameResponse> {
+    const g = c.var.game;
+    const [people, bets, players, isPlayer] = await Promise.all([
+      db.listPeople(c.env.DB, g.id),
+      db.listBets(c.env.DB, g.id),
+      db.listPlayers(c.env.DB, g.id),
+      db.isPlayer(c.env.DB, g.id, c.var.user.id),
     ]);
-    return { ...buildGameState(game, people, bets, players, c.var.today), me: { id: c.var.user.id } };
+    return { ...buildGameState(g, people, bets, players, c.var.today), me: { id: c.var.user.id, isPlayer } };
   }
 
   /** Validates a person form and resolves its Wikidata id from the Wikipedia link. */
@@ -107,79 +142,91 @@ export function createApi(deps: Deps) {
     };
   }
 
-  api.get("/game", async (c) => c.json(await gameState(c, await currentGame(c))));
+  async function findPerson(c: Context<AppEnv>) {
+    const id = parseId(c.req.param("id"));
+    return id === null ? null : db.getPerson(c.env.DB, c.var.game.id, id);
+  }
 
-  /** Prefills the person form from a Wikipedia link. */
-  api.get("/lookup", async (c) => {
-    const url = c.req.query("url") ?? "";
-    if (!parseWikipediaUrl(url)) return fail(c, "bad_request", 400);
-    const person = await deps.lookupWikipedia(url).catch(() => null);
-    return person ? c.json(person) : fail(c, "not_found", 404);
-  });
+  game.get("/", async (c) => c.json(await gameState(c)));
 
-  api.post("/people", async (c) => {
-    const game = await currentGame(c);
+  game.post("/people", async (c) => {
+    const g = c.var.game;
     const form = await readPersonInput(c);
     if (!form) return fail(c, "bad_request", 400);
-    const check = canAddPerson(db.gameConfig(game), c.var.today, {
+    const check = canAddPerson(db.gameConfig(g), c.var.today, {
       id: "new",
       name: form.input.name,
       birthDate: form.input.birthDate,
       deathDate: form.deathDate,
     });
     if (!check.ok) return fail(c, check.error, 409);
-    if (await db.findDuplicate(c.env.DB, game.id, form.input.name, form.input.wikidataId)) {
+    if (await db.findDuplicate(c.env.DB, g.id, form.input.name, form.input.wikidataId)) {
       return fail(c, "duplicate_person", 409);
     }
-    await db.insertPerson(c.env.DB, game.id, form.input, c.var.user.id);
-    return c.json(await gameState(c, game), 201);
+    await db.insertPerson(c.env.DB, g.id, form.input, c.var.user.id);
+    return c.json(await gameState(c), 201);
   });
 
-  api.patch("/people/:id", async (c) => {
-    const game = await currentGame(c);
-    const id = parseId(c.req.param("id"));
-    const row = id === null ? null : await db.getPerson(c.env.DB, game.id, id);
+  game.patch("/people/:id", async (c) => {
+    const g = c.var.game;
+    const row = await findPerson(c);
     if (!row) return fail(c, "not_found", 404);
-    const check = canEditPerson(db.gameConfig(game), c.var.today, db.toPerson(row));
+    const check = canEditPerson(db.gameConfig(g), c.var.today, db.toPerson(row));
     if (!check.ok) return fail(c, check.error, 409);
     const form = await readPersonInput(c);
     if (!form) return fail(c, "bad_request", 400);
-    if (await db.findDuplicate(c.env.DB, game.id, form.input.name, form.input.wikidataId, row.id)) {
+    if (await db.findDuplicate(c.env.DB, g.id, form.input.name, form.input.wikidataId, row.id)) {
       return fail(c, "duplicate_person", 409);
     }
-    await db.updatePerson(c.env.DB, game.id, row.id, form.input);
-    return c.json(await gameState(c, game));
+    await db.updatePerson(c.env.DB, g.id, row.id, form.input);
+    return c.json(await gameState(c));
   });
 
-  /** Records a death by hand, when the daily Wikidata check has not seen it. */
-  api.post("/people/:id/death", async (c) => {
-    const game = await currentGame(c);
-    const id = parseId(c.req.param("id"));
-    const row = id === null ? null : await db.getPerson(c.env.DB, game.id, id);
+  /**
+   * Records a death by hand, when the daily Wikidata check has not seen it. A death
+   * before the game started removes the person and gives the stakes back.
+   */
+  game.post("/people/:id/death", async (c) => {
+    const g = c.var.game;
+    const row = await findPerson(c);
     if (!row) return fail(c, "not_found", 404);
     const body = await readJson(c);
     if (!isIsoDate(body?.deathDate)) return fail(c, "bad_request", 400);
-    const check = canRecordDeath(db.gameConfig(game), c.var.today, db.toPerson(row), body.deathDate);
+    const check = canRecordDeath(db.gameConfig(g), c.var.today, db.toPerson(row), body.deathDate);
     if (!check.ok) return fail(c, check.error, 409);
-    await db.setDeathDate(c.env.DB, row.id, body.deathDate);
-    return c.json(await gameState(c, game));
+    if (deathOutcome(db.gameConfig(g), body.deathDate) === "voids") await db.deletePerson(c.env.DB, g.id, row.id);
+    else await db.setDeathDate(c.env.DB, row.id, body.deathDate);
+    return c.json(await gameState(c));
   });
 
   /** Sets the caller's stake on a person; a stake of 0 removes the bet. */
-  api.put("/bets/:personId", async (c) => {
-    const game = await currentGame(c);
-    const personId = parseId(c.req.param("personId"));
+  game.put("/bets/:id", async (c) => {
+    const g = c.var.game;
+    const personId = parseId(c.req.param("id"));
     const body = await readJson(c);
     const stake = body?.stake;
     if (personId === null || typeof stake !== "number") return fail(c, "bad_request", 400);
-    const row = await db.getPerson(c.env.DB, game.id, personId);
+    const row = await db.getPerson(c.env.DB, g.id, personId);
     const me = String(c.var.user.id);
-    const myBets = (await db.listBets(c.env.DB, game.id)).filter((b) => b.playerId === me);
-    const check = canSetBet(db.gameConfig(game), c.var.today, row ? db.toPerson(row) : undefined, myBets, stake);
+    const myBets = (await db.listBets(c.env.DB, g.id)).filter((b) => b.playerId === me);
+    const check = canSetBet(db.gameConfig(g), c.var.today, row ? db.toPerson(row) : undefined, myBets, stake);
     if (!check.ok) return fail(c, check.error, check.error === "unknown_person" ? 404 : 409);
-    await db.setBet(c.env.DB, game.id, c.var.user.id, displayName(c.var.user), personId, stake);
-    return c.json(await gameState(c, game));
+    await db.setBet(c.env.DB, g.id, c.var.user.id, displayName(c.var.user), personId, stake);
+    return c.json(await gameState(c));
   });
 
+  /** "C'est moi": the caller takes over an imported player and their bets. */
+  game.post("/players/:id/claim", async (c) => {
+    const g = c.var.game;
+    const importedId = parseId(c.req.param("id"));
+    if (importedId === null || !isImportedPlayer(importedId) || !(await db.isPlayer(c.env.DB, g.id, importedId))) {
+      return fail(c, "not_claimable", 409);
+    }
+    if (await db.isPlayer(c.env.DB, g.id, c.var.user.id)) return fail(c, "already_player", 409);
+    await db.claimPlayer(c.env.DB, g.id, importedId, c.var.user.id);
+    return c.json(await gameState(c));
+  });
+
+  api.route("/games/:year", game);
   return api;
 }

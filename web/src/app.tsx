@@ -1,6 +1,6 @@
-import { useEffect, useState } from "preact/hooks";
-import type { GameResponse, Phase } from "../../src/shared/api";
-import { api, errorMessage } from "./api";
+import { useEffect, useMemo, useState } from "preact/hooks";
+import type { GameResponse, GamesResponse, Phase } from "../../src/shared/api";
+import { api, errorMessage, gameApi, type GameApi } from "./api";
 import { fmtDate } from "./format";
 import { MyBetsTab } from "./my-bets";
 import { PeopleTab } from "./people";
@@ -9,16 +9,19 @@ import { haptic } from "./telegram";
 
 export type Tab = "people" | "bets" | "ranking";
 
-/** Runs an API call that returns the new game state, with busy flag and error message. */
+/** API calls for the year shown, plus a runner that applies the new state or shows the error. */
 export interface Actions {
   busy: boolean;
+  game: GameApi;
   run(call: () => Promise<GameResponse>): Promise<boolean>;
 }
+
+const YEAR_KEY = "necroloto.year";
 
 function phaseText(phase: Phase, year: number): string {
   switch (phase) {
     case "before":
-      return `La partie ${year} commence le 1er janvier.`;
+      return `Préparation : ajoutez des People et pariez jusqu'au 15 janvier ${year} inclus.`;
     case "launch":
       return `Lancement : ajoutez des People et pariez jusqu'au 15 janvier inclus.`;
     case "running":
@@ -29,15 +32,29 @@ function phaseText(phase: Phase, year: number): string {
 }
 
 export function App() {
+  const [games, setGames] = useState<GamesResponse | null>(null);
+  const [year, setYear] = useState<number | null>(null);
   const [state, setState] = useState<GameResponse | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("people");
+  const game = useMemo(() => (year === null ? null : gameApi(year)), [year]);
 
   useEffect(() => {
-    api.game().then(setState, (err) => setFatal(errorMessage(err)));
+    api.games().then((g) => {
+      setGames(g);
+      const saved = Number(localStorage.getItem(YEAR_KEY));
+      setYear(g.years.includes(saved) ? saved : g.currentYear);
+    }, (err) => setFatal(errorMessage(err)));
   }, []);
+
+  useEffect(() => {
+    if (!game || year === null) return;
+    setState(null);
+    localStorage.setItem(YEAR_KEY, String(year));
+    game.load().then(setState, (err) => setFatal(errorMessage(err)));
+  }, [game]);
 
   useEffect(() => {
     if (!error) return;
@@ -45,8 +62,12 @@ export function App() {
     return () => clearTimeout(timer);
   }, [error]);
 
+  if (fatal) return <div class="screen-message">{fatal}</div>;
+  if (!games || !game) return <div class="screen-message">Chargement…</div>;
+
   const actions: Actions = {
     busy,
+    game,
     async run(call) {
       setBusy(true);
       try {
@@ -64,18 +85,25 @@ export function App() {
     },
   };
 
-  if (fatal) return <div class="screen-message">{fatal}</div>;
-  if (!state) return <div class="screen-message">Chargement…</div>;
-
-  const { game } = state;
   return (
     <div class="app">
       <header class="header">
-        <h1>
-          Nécroloto {game.year}
-          {game.chatTitle && <span class="chat"> · {game.chatTitle}</span>}
-        </h1>
-        <p class={`phase phase-${game.phase}`}>{phaseText(game.phase, game.year)}</p>
+        <div class="title-row">
+          <h1>Nécroloto</h1>
+          <div class="years">
+            {[...games.years].reverse().map((y) => (
+              <button key={y} class={y === year ? "chip active" : "chip"} onClick={() => setYear(y)}>
+                {y}
+              </button>
+            ))}
+          </div>
+        </div>
+        {state && (
+          <p class={`phase phase-${state.game.phase}`}>
+            {state.game.chatTitle && <span class="chat">{state.game.chatTitle} · </span>}
+            {phaseText(state.game.phase, state.game.year)}
+          </p>
+        )}
       </header>
 
       <nav class="tabs">
@@ -92,13 +120,18 @@ export function App() {
         ))}
       </nav>
 
-      <main>
-        {tab === "people" && <PeopleTab state={state} actions={actions} />}
-        {tab === "bets" && <MyBetsTab state={state} actions={actions} onBrowse={() => setTab("people")} />}
-        {tab === "ranking" && <RankingTab state={state} />}
-      </main>
-
-      <footer class="footer">Âges et NecroScores au {fmtDate(game.refDate)}.</footer>
+      {!state ? (
+        <div class="screen-message">Chargement…</div>
+      ) : (
+        <>
+          <main>
+            {tab === "people" && <PeopleTab state={state} actions={actions} />}
+            {tab === "bets" && <MyBetsTab state={state} actions={actions} onBrowse={() => setTab("people")} />}
+            {tab === "ranking" && <RankingTab state={state} actions={actions} />}
+          </main>
+          <footer class="footer">Âges et NecroScores au {fmtDate(state.game.refDate)}.</footer>
+        </>
+      )}
       {error && (
         <div class="toast" role="alert" onClick={() => setError(null)}>
           {error}
