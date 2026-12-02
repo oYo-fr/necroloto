@@ -16,7 +16,7 @@ export function MyBetsTab(props: { state: GameResponse; actions: Actions; onBrow
     <section>
       <ClaimBanner state={state} actions={actions} />
       <div class="stats">
-        <Stat label="Gains" value={`${fmtPoints(gains)} 💀`} strong />
+        <Stat label="Gains" value={`${fmtPoints(gains)} 👼`} strong />
         <Stat label="Misé" value={`${staked} / ${state.game.budget} 💀`} />
         <Stat label="Disponible" value={`${available(state)} 💀`} />
       </div>
@@ -47,10 +47,10 @@ export function MyBetsTab(props: { state: GameResponse; actions: Actions; onBrow
                 </div>
                 <p class="meta">
                   {bet.stake} × NecroScore {bet.necroScore} × cote {fmtOdds(bet.odds)} ={" "}
-                  <b>{fmtPoints(bet.value)}</b>
+                  <b>{fmtPoints(bet.value)} 👼</b>
                   {open && " (provisoire)"}
                 </p>
-                {person.deathDate && <p class="death">✝ Gagné : +{fmtPoints(bet.gain)} 💀</p>}
+                {person.deathDate && <p class="death">✝ Gagné : +{fmtPoints(bet.gain)} 👼</p>}
               </article>
             );
           })

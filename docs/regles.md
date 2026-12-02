@@ -23,7 +23,7 @@ elle sont rendues aux joueurs.
 ### Décès pendant la phase de lancement
 
 Si une People meurt pendant la phase de lancement :
-- les joueurs qui avaient déjà parié sur elle gagnent leurs 💀 normalement ;
+- les joueurs qui avaient déjà parié sur elle gagnent leurs 👼 normalement ;
 - ces paris sont verrouillés : on ne peut plus les modifier ni les retirer ;
 - on ne peut plus poser de nouveau pari sur elle ;
 - la People elle-même n'est plus modifiable.
@@ -33,7 +33,7 @@ Sa cote reste calculée normalement et n'est figée que le 15 janvier, comme les
 ## Paramètres
 
 - **Date de référence** : 15 janvier de l'année de la partie.
-- **Budget** : 20 💀 par joueur, à répartir entre les paris.
+- **Budget** : 20 💀 par joueur, à répartir entre les paris. Les mises se comptent en 💀, les gains en 👼.
 
 ## People
 

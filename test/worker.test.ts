@@ -252,7 +252,7 @@ describe("worker", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]!.chatId).toBe(CHAT_ID);
     expect(sent[0]!.text).toContain("Doyenne");
-    expect(sent[0]!.text).toContain("Joueur 1 : +2 💀");
+    expect(sent[0]!.text).toContain("Joueur 1 : +2 👼");
 
     expect(sent[0]!.threadId).toBeUndefined();
 
