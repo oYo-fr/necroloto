@@ -4,10 +4,10 @@ import { ApiError } from "./api";
 import type { Actions } from "./app";
 
 /**
- * Round button with a candle, bottom right: announces the death of someone who is not in
- * the list, from their Wikipedia page.
+ * Round button with a candle, bottom right: announces a death from a Wikipedia page, of
+ * someone outside the list or in it (then like "Signaler le décès").
  */
-export function AnnounceDeathButton(props: { actions: Actions; onAnnounced(state: GameResponse): void }) {
+export function AnnounceDeathButton(props: { actions: Actions; onAnnounced(state: GameResponse, wikiUrl: string): void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -18,9 +18,9 @@ export function AnnounceDeathButton(props: { actions: Actions; onAnnounced(state
         <AnnounceDeathDialog
           actions={props.actions}
           onClose={() => setOpen(false)}
-          onAnnounced={(state) => {
+          onAnnounced={(state, wikiUrl) => {
             setOpen(false);
-            props.onAnnounced(state);
+            props.onAnnounced(state, wikiUrl);
           }}
         />
       )}
@@ -28,7 +28,7 @@ export function AnnounceDeathButton(props: { actions: Actions; onAnnounced(state
   );
 }
 
-function AnnounceDeathDialog(props: { actions: Actions; onClose(): void; onAnnounced(state: GameResponse): void }) {
+function AnnounceDeathDialog(props: { actions: Actions; onClose(): void; onAnnounced(state: GameResponse, wikiUrl: string): void }) {
   const { actions } = props;
   const [wikiUrl, setWikiUrl] = useState("");
   const [deathDate, setDeathDate] = useState("");
@@ -47,7 +47,7 @@ function AnnounceDeathDialog(props: { actions: Actions; onClose(): void; onAnnou
         throw err;
       }
     });
-    if (state) props.onAnnounced(state);
+    if (state) props.onAnnounced(state, wikiUrl.trim());
   }
 
   return (
@@ -57,7 +57,7 @@ function AnnounceDeathDialog(props: { actions: Actions; onClose(): void; onAnnou
           🕯️
         </div>
         <h2>Annoncer un décès</h2>
-        <p class="hint">Pour quelqu'un qui n'est pas dans la liste : le groupe sera prévenu.</p>
+        <p class="hint">Le groupe sera prévenu. Pour une People de la liste, c'est comme « Signaler le décès ».</p>
         <form class="editor" onSubmit={submit}>
           <label>
             Page Wikipédia

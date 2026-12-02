@@ -60,7 +60,7 @@ la même People : pour miser davantage, il augmente la mise de son pari existant
 
 Le bot vérifie toutes les 15 minutes sur Wikidata si des People sont mortes et l'annonce dans le groupe. Dans un groupe à sujets, `/ici` tapé dans un sujet y envoie les annonces (sinon elles vont dans « General »).
 
-Le bouton 🕯️ de la Mini App annonce le décès de quelqu'un qui n'est pas dans la liste, à partir de sa page Wikipédia (décès des 60 derniers jours) : le bot prévient le groupe, et chaque membre le voit une fois en ouvrant la Mini App. Les annonces de décès citent le premier paragraphe de Wikipédia.
+Le bouton 🕯️ de la Mini App annonce un décès à partir d'une page Wikipédia. Pour une People de la liste, c'est comme « Signaler le décès » sur sa fiche. Pour quelqu'un d'autre (décès des 60 derniers jours), le bot prévient le groupe que personne ne l'avait. Tout décès, trouvé par le bot ou signalé à la main, est annoncé dans le groupe et montré une fois à chaque membre dans la Mini App. Les annonces de décès citent le premier paragraphe de Wikipédia.
 
 Du 1er au 15 janvier, à minuit (heure de Paris), le bot rappelle chaque jour combien de jours il reste pour parier ; le message du 1er janvier souhaite en plus la bienvenue.
 Un décès peut aussi être saisi à la main dans la Mini App. Seuls comptent les décès survenus

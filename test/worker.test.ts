@@ -405,7 +405,6 @@ describe("worker", () => {
     now = new Date("2027-05-02T07:00:00Z");
     const post = (userId: number, body: object) => call(userId, "POST", "/games/2027/external-deaths", body);
 
-    expect((await post(1, { wikiUrl: "https://fr.wikipedia.org/wiki/Doyenne" })).json.error).toBe("person_in_list");
     expect((await post(1, { wikiUrl: "https://fr.wikipedia.org/wiki/Inconnu" })).json.error).toBe("wiki_not_found");
 
     const { status, json } = await post(1, { wikiUrl: "https://fr.wikipedia.org/wiki/Hors_liste" });
@@ -438,6 +437,33 @@ describe("worker", () => {
     expect((await post(1, { wikiUrl: late })).json.error).toBe("death_date_needed");
     expect((await post(1, { wikiUrl: late, deathDate: "2027-05-03" })).json.error).toBe("invalid_date");
     expect((await post(1, { wikiUrl: late, deathDate: "2027-05-01" })).status).toBe(200);
+  });
+
+  it("records a death reported by hand like a death found on Wikidata", async () => {
+    await addPerson(1, "Doyenne", "1930-03-01", "https://fr.wikipedia.org/wiki/Doyenne");
+    await addPerson(1, "Cadet", "1950-06-01");
+    const { json } = await call(1, "GET", "/games/2027");
+    const [cadet, doyenne] = [json.people.find((p) => p.name === "Cadet")!, json.people.find((p) => p.name === "Doyenne")!];
+    await call(2, "PUT", `/games/2027/bets/${doyenne.id}`, { stake: 3 });
+    now = new Date("2027-05-02T07:00:00Z");
+
+    // "Signaler le décès" on a card.
+    await call(1, "POST", `/games/2027/people/${cadet.id}/death`, { deathDate: "2027-05-01" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain("Décès de <b>Cadet</b>");
+
+    // The candle button with the Wikipedia page of someone in the list.
+    const post = (body: object) => call(1, "POST", "/games/2027/external-deaths", body);
+    expect((await post({ wikiUrl: "https://fr.wikipedia.org/wiki/Doyenne" })).json.error).toBe("death_date_needed");
+    const res = await post({ wikiUrl: "https://fr.wikipedia.org/wiki/Doyenne", deathDate: "2027-05-01" });
+    expect(res.json.people.find((p) => p.name === "Doyenne")!.deathDate).toBe("2027-05-01");
+    expect(res.json.externalDeaths).toEqual([]);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]!.text).toContain("Décès de <b>Doyenne</b>");
+    expect(sent[1]!.text).toContain("Joueur 2 : +");
+    expect(sent[1]!.text).toContain("<i>Intro de Doyenne.</i>");
+    expect((await call(2, "GET", "/games/2027")).json.me.unseenDeaths).toContain(doyenne.id);
+    expect((await post({ wikiUrl: "https://fr.wikipedia.org/wiki/Doyenne" })).json.error).toBe("person_died");
   });
 
   it("counts down the days left to bet at midnight, from January 1st to 15th", async () => {

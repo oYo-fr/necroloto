@@ -37,6 +37,9 @@ export function rankingText(state: GameState): string {
   return [title, ...lines].join("\n");
 }
 
+/** Said when nobody had bet on the person who died. */
+const NOBODY = "Personne ne l'avait celui-ci.";
+
 /** Wikipedia's first paragraph in italics, then a link to the article. */
 function wikiLines(intro: string | null, url: string | null): string[] {
   return [
@@ -54,7 +57,7 @@ export function deathText(state: GameState, personId: number): string {
     .sort((a, b) => b.gain - a.gain)
     .map((b) => `• ${html(b.playerName)} : +${formatPoints(b.gain)} 👼`);
   const about = [head, ...wikiLines(person.wikiIntro, person.wikiUrl)].join("\n");
-  if (winners.length === 0) return `${about}\n\nPersonne n'avait parié dessus.`;
+  if (winners.length === 0) return `${about}\n\n${NOBODY}`;
   const note = state.game.open ? "\n(Gains provisoires : les cotes sont figées le 15 janvier.)" : "";
   return `${about}\n\n${winners.join("\n")}${note}`;
 }
@@ -71,7 +74,7 @@ export function externalDeathText(death: {
   const age = death.birth_date ? `, à ${ageAt(death.birth_date, death.death_date)} ans` : "";
   return [
     `🕯️ <b>${html(death.name)} nous a quittés</b>`,
-    "Personne ne l'avait celui-ci.",
+    NOBODY,
     "",
     `Le ${formatDate(death.death_date)}${age}.`,
     ...wikiLines(death.wiki_intro, death.wiki_url),

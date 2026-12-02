@@ -26,6 +26,8 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
 - Une People qui meurt pendant la phase de lancement rapporte ses points, mais elle et les
   paris qui la concernent deviennent non modifiables, et aucun nouveau pari n'est possible.
 - Git : Claude peut commiter et pousser librement sur le repo.
+- Un décès signalé à la main (fiche ou bouton 🕯️ sur une People de la liste) suit le même chemin
+  que celui trouvé par le cron (`src/worker/deaths.ts`) : notification au groupe et dans la Mini App.
 - Décès hors liste : annoncé depuis la Mini App (bouton 🕯️, lien Wikipédia, décès des 60 derniers
   jours) ; message au groupe « X nous a quittés / Personne ne l'avait celui-ci. ». Les annonces
   de décès citent le premier paragraphe de Wikipédia et un lien vers l'article.

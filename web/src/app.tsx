@@ -85,10 +85,13 @@ export function App() {
     if (step?.kind === "external") game?.markDeathsSeen({ externalIds: [step.deathId] }).catch(() => {});
   }
 
-  /** After announcing a death outside the list, shows the announcement as the group sees it. */
-  function announced(next: GameResponse) {
-    const latest = next.externalDeaths.reduce((a, b) => (b.id > a.id ? b : a));
-    setPopups((queue) => [...queue, { kind: "external", deathId: latest.id }]);
+  /**
+   * After the candle button, shows a death outside the list as the group sees it. A death in
+   * the list comes back in `unseenDeaths`, and is shown like any other.
+   */
+  function announced(next: GameResponse, wikiUrl: string) {
+    const death = next.externalDeaths.find((d) => d.wikiUrl === wikiUrl);
+    if (death) setPopups((queue) => [...queue, { kind: "external", deathId: death.id }]);
   }
 
   useEffect(() => {

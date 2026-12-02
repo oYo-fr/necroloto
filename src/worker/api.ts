@@ -4,7 +4,6 @@ import {
   canEditPerson,
   canRecordDeath,
   canSetBet,
-  deathOutcome,
   todayIn,
   type IsoDate,
   type RuleCheck,
@@ -14,6 +13,7 @@ import { isImportedPlayer } from "../shared/api.js";
 import { displayName, verifyInitData, type TelegramUser } from "./auth.js";
 import { announce } from "./announce.js";
 import * as db from "./db.js";
+import { recordDeaths } from "./deaths.js";
 import type { Deps } from "./deps.js";
 import type { Env } from "./env.js";
 import { externalDeathText } from "./messages.js";
@@ -217,8 +217,8 @@ export function createApi(deps: Deps) {
   });
 
   /**
-   * Records a death by hand, when the Wikidata check has not seen it. A death
-   * before the game started removes the person and gives the stakes back.
+   * Records a death by hand, when the Wikidata check has not seen it, and announces it like
+   * that check does. A death before the game started removes the person and gives the stakes back.
    */
   game.post("/people/:id/death", async (c) => {
     const g = c.var.game;
@@ -228,12 +228,7 @@ export function createApi(deps: Deps) {
     if (!isIsoDate(body?.deathDate)) return fail(c, "bad_request", 400);
     const check = canRecordDeath(db.gameConfig(g), c.var.today, db.toPerson(row), body.deathDate);
     if (!check.ok) return fail(c, check.error, 409);
-    if (deathOutcome(db.gameConfig(g), body.deathDate) === "voids") await db.deletePerson(c.env.DB, g.id, row.id);
-    else {
-      await db.setDeathDate(c.env.DB, row.id, body.deathDate, deps.now().getTime());
-      const intro = row.wiki_url ? await introOf(row.wiki_url) : null;
-      if (intro) await db.setWikiIntro(c.env.DB, row.id, intro);
-    }
+    await recordDeaths(c.env, deps, g, [{ person: row, date: body.deathDate }], c.var.today);
     return c.json(await gameState(c));
   });
 
@@ -293,12 +288,22 @@ export function createApi(deps: Deps) {
       return fail(c, "wiki_not_found", 404);
     }
     if (!wiki) return fail(c, "wiki_not_found", 404);
-    if ((await db.listPeople(c.env.DB, g.id)).some((p) => p.wikidata_id === wiki.wikidataId)) {
-      return fail(c, "person_in_list", 409);
-    }
-    if (await db.findExternalDeath(c.env.DB, g.id, wiki.wikidataId)) return fail(c, "already_announced", 409);
-
     const deathDate = wiki.deathDate ?? (isIsoDate(body?.deathDate) ? body.deathDate : null);
+
+    // Someone in the list: same as "Signaler le décès" on their card.
+    const inList = (await db.listPeople(c.env.DB, g.id)).find(
+      (p) => p.wikidata_id === wiki.wikidataId || p.wiki_url === url,
+    );
+    if (inList) {
+      if (inList.death_date) return fail(c, "person_died", 409);
+      if (!deathDate) return fail(c, "death_date_needed", 409);
+      const check = canRecordDeath(db.gameConfig(g), c.var.today, db.toPerson(inList), deathDate);
+      if (!check.ok) return fail(c, check.error, 409);
+      await recordDeaths(c.env, deps, g, [{ person: inList, date: deathDate }], c.var.today);
+      return c.json(await gameState(c));
+    }
+
+    if (await db.findExternalDeath(c.env.DB, g.id, wiki.wikidataId)) return fail(c, "already_announced", 409);
     if (!deathDate) return fail(c, "death_date_needed", 409);
     // Only recent deaths: this is news, not an obituary archive.
     const oldest = new Date(deps.now().getTime() - EXTERNAL_DEATH_MAX_AGE_MS).toISOString().slice(0, 10);

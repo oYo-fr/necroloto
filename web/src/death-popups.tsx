@@ -37,7 +37,7 @@ export function DeathPopup(props: { state: GameResponse; step: DeathStep; onClos
         deathDate={death.deathDate}
         intro={death.wikiIntro}
         wikiUrl={death.wikiUrl}
-        lead="Personne ne l'avait celui-ci."
+        lead={NOBODY}
         onClose={onClose}
       >
         <p class="hint">Signalé par {death.announcedBy}.</p>
@@ -170,24 +170,27 @@ function DeathNotice(props: { state: GameResponse; person: PersonView; onClose()
       deathDate={person.deathDate!}
       intro={person.wikiIntro}
       wikiUrl={person.wikiUrl}
+      lead={winners.length === 0 ? NOBODY : undefined}
       onClose={onClose}
     >
-        {winners.length > 0 ? (
-          <ul class="winners">
-            {winners.map((b) => (
-              <li key={b.playerId} class={b.playerId === state.me.id ? "me" : ""}>
-                <span>{b.playerName}</span>
-                <b>+{fmtPoints(b.gain)} 👼</b>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p class="empty">Personne n'avait parié dessus. Quel gâchis.</p>
-        )}
-        {state.game.open && <p class="hint">Gains provisoires : les cotes sont figées le 15 janvier.</p>}
+      {winners.length > 0 && (
+        <ul class="winners">
+          {winners.map((b) => (
+            <li key={b.playerId} class={b.playerId === state.me.id ? "me" : ""}>
+              <span>{b.playerName}</span>
+              <b>+{fmtPoints(b.gain)} 👼</b>
+            </li>
+          ))}
+        </ul>
+      )}
+      {winners.length > 0 && state.game.open && (
+        <p class="hint">Gains provisoires : les cotes sont figées le 15 janvier.</p>
+      )}
     </Notice>
   );
 }
+
+const NOBODY = "Personne ne l'avait celui-ci.";
 
 /** Who died and when, Wikipedia's first paragraph and a link to the article, then `children`. */
 function Notice(props: {

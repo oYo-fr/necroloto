@@ -121,6 +121,5 @@ export type ApiErrorCode =
   | "already_player"
   | "not_claimable"
   | "wiki_not_found"
-  | "person_in_list"
   | "already_announced"
   | "death_date_needed";

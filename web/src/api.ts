@@ -74,7 +74,6 @@ const messages: Record<ApiErrorCode | "network", string> = {
   already_player: "Vous avez déjà vos propres paris dans cette partie.",
   not_claimable: "Ce joueur est déjà associé à un membre du groupe.",
   wiki_not_found: "Page Wikipédia introuvable (ou sans fiche Wikidata).",
-  person_in_list: "Cette People est dans la liste : son décès sera annoncé automatiquement, ou via « Signaler le décès » sur sa fiche.",
   already_announced: "Ce décès a déjà été annoncé.",
   death_date_needed: "Wikipédia ne connaît pas encore la date du décès : indiquez-la.",
 };
