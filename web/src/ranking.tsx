@@ -35,10 +35,10 @@ export function RankingTab({ state, actions }: { state: GameResponse; actions: A
                 <span class="rank">{medals[i] ?? `${i + 1}.`}</span> {player.name}
                 {isImportedPlayer(player.playerId) && <span class="imported"> · importé</span>}
               </h2>
-              <span class="gains">{fmtPoints(player.gains)} pts</span>
+              <span class="gains">{fmtPoints(player.gains)} 💀</span>
             </div>
             <p class="meta">
-              {plural(player.betCount, "pari", "paris")} · misé {player.stake} · mise moy.{" "}
+              {plural(player.betCount, "pari", "paris")} · misé {player.stake} 💀 · mise moy.{" "}
               {fmtPoints(player.avgStake)} · NecroScore moy. {fmtPoints(player.avgNecroScore)}
             </p>
             {expanded && (

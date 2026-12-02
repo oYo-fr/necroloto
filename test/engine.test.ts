@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ageAt,
+  betDaysLeft,
   canAddPerson,
   canRecordDeath,
   deathOutcome,
@@ -23,6 +24,13 @@ describe("dates", () => {
     expect(ageAt("2000-01-15", "2026-01-15")).toBe(26);
     expect(ageAt("2000-01-16", "2026-01-15")).toBe(25);
     expect(ageAt("2000-02-29", "2026-02-28")).toBe(25);
+  });
+
+  it("counts the days left to bet during the launch phase", () => {
+    expect(betDaysLeft(config, "2025-12-31")).toBeNull();
+    expect(betDaysLeft(config, "2026-01-01")).toBe(15);
+    expect(betDaysLeft(config, "2026-01-15")).toBe(1);
+    expect(betDaysLeft(config, "2026-01-16")).toBeNull();
   });
 
   it("splits the year into phases", () => {

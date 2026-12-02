@@ -25,7 +25,7 @@ export function PeopleTab({ state, actions }: { state: GameResponse; actions: Ac
     <section>
       {open && (
         <div class="budget-line">
-          Disponible : <b>{available(state)}</b> / {state.game.budget} points
+          Disponible : <b>{available(state)}</b> / {state.game.budget} 💀
         </div>
       )}
       {open &&
@@ -100,7 +100,7 @@ function PersonCard({ person, state, actions }: { person: PersonView; state: Gam
           {bets.map((b) => (
             <span key={b.playerId} class={b.playerId === state.me.id ? "bettor me" : "bettor"}>
               {b.playerName} <b>{b.stake}</b>
-              {b.gain > 0 && <> → +{fmtPoints(b.gain)}</>}
+              {b.gain > 0 && <> → +{fmtPoints(b.gain)} 💀</>}
             </span>
           ))}
         </p>

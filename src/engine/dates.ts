@@ -39,6 +39,15 @@ export function isOpen(config: GameConfig, today: IsoDate): boolean {
   return today <= refDate(config);
 }
 
+/**
+ * Days left to place bets, today included, during the launch phase (15 on January 1st,
+ * 1 on January 15th); null outside it.
+ */
+export function betDaysLeft(config: GameConfig, today: IsoDate): number | null {
+  if (phaseOn(config, today) !== "launch") return null;
+  return parse(refDate(config))[2] - parse(today)[2] + 1;
+}
+
 /** Today's date as `YYYY-MM-DD` in the given IANA time zone. */
 export function todayIn(timeZone: string, now: Date = new Date()): IsoDate {
   // en-CA formats dates as YYYY-MM-DD.

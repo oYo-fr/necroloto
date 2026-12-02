@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { webhookCallback } from "grammy";
 import { createApi } from "./api.js";
 import { createBot } from "./bot.js";
+import { sendCountdown } from "./countdown.js";
 import { checkDeaths } from "./cron.js";
 import { liveDeps, type Deps } from "./deps.js";
 import type { Env } from "./env.js";
@@ -30,11 +31,18 @@ export function createApp(deps: Deps) {
   return app;
 }
 
+/** Must match wrangler.toml: 23:00 UTC is midnight in Paris in January (UTC+1). */
+const COUNTDOWN_CRON = "0 23 * * *";
+
 const app = createApp(liveDeps);
 
 export default {
   fetch: app.fetch,
-  scheduled(_controller, env, ctx) {
-    ctx.waitUntil(checkDeaths(env, liveDeps).then((n) => console.log(`Deaths recorded: ${n}`)));
+  scheduled(controller, env, ctx) {
+    if (controller.cron === COUNTDOWN_CRON) {
+      ctx.waitUntil(sendCountdown(env, liveDeps).then((n) => console.log(`Countdown sent to ${n} chats`)));
+    } else {
+      ctx.waitUntil(checkDeaths(env, liveDeps).then((n) => console.log(`Deaths recorded: ${n}`)));
+    }
   },
 } satisfies ExportedHandler<Env>;

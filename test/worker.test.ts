@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { verifyInitData } from "../src/worker/auth.js";
+import { sendCountdown } from "../src/worker/countdown.js";
 import { checkDeaths } from "../src/worker/cron.js";
 import type { Deps } from "../src/worker/deps.js";
 import type { Env } from "../src/worker/env.js";
@@ -251,7 +252,7 @@ describe("worker", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]!.chatId).toBe(CHAT_ID);
     expect(sent[0]!.text).toContain("Doyenne");
-    expect(sent[0]!.text).toContain("Joueur 1 : +2 pts");
+    expect(sent[0]!.text).toContain("Joueur 1 : +2 💀");
 
     expect(sent[0]!.threadId).toBeUndefined();
 
@@ -363,6 +364,35 @@ describe("worker", () => {
     // A player cannot claim a second imported player.
     await env.DB.prepare("INSERT INTO players (game_id, user_id, name) VALUES (?1, -2, 'Autre')").bind(game.id).run();
     expect((await call(2, "POST", "/games/2027/players/-2/claim")).json.error).toBe("already_player");
+  });
+
+  it("counts down the days left to bet at midnight, from January 1st to 15th", async () => {
+    now = new Date("2026-12-20T12:00:00Z");
+    await addPerson(1, "Doyenne", "1930-03-01"); // prepares the 2027 game in this chat
+
+    now = new Date("2026-12-30T23:00:00Z"); // December 31st, midnight in Paris
+    expect(await sendCountdown(env, deps)).toBe(0);
+
+    now = new Date("2026-12-31T23:00:05Z"); // January 1st
+    expect(await sendCountdown(env, deps)).toBe(1);
+    expect(sent[0]!.chatId).toBe(CHAT_ID);
+    expect(sent[0]!.text).toContain("bienvenue dans le Nécroloto 2027");
+    expect(sent[0]!.text).toContain("Il vous reste 15 jours pour dépenser vos 💀 ou les redistribuer !");
+
+    await setAnnounceThread(env.DB, CHAT_ID, 42);
+    now = new Date("2027-01-01T23:00:05Z"); // January 2nd
+    await sendCountdown(env, deps);
+    expect(sent[1]!.text).toBe(
+      "Ne soyez pas en Petretard sur votre Nécroloto ! Il vous reste 14 jours pour dépenser vos 💀 ou les redistribuer !",
+    );
+    expect(sent[1]!.threadId).toBe(42);
+
+    now = new Date("2027-01-14T23:00:05Z"); // January 15th
+    await sendCountdown(env, deps);
+    expect(sent[2]!.text).toContain("Il vous reste 1 jour pour");
+
+    now = new Date("2027-01-15T23:00:05Z"); // January 16th: bets are frozen
+    expect(await sendCountdown(env, deps)).toBe(0);
   });
 
   it("rejects webhook calls without the secret token", async () => {

@@ -23,7 +23,7 @@ elle sont rendues aux joueurs.
 ### Décès pendant la phase de lancement
 
 Si une People meurt pendant la phase de lancement :
-- les joueurs qui avaient déjà parié sur elle gagnent leurs points normalement ;
+- les joueurs qui avaient déjà parié sur elle gagnent leurs 💀 normalement ;
 - ces paris sont verrouillés : on ne peut plus les modifier ni les retirer ;
 - on ne peut plus poser de nouveau pari sur elle ;
 - la People elle-même n'est plus modifiable.
@@ -33,7 +33,7 @@ Sa cote reste calculée normalement et n'est figée que le 15 janvier, comme les
 ## Paramètres
 
 - **Date de référence** : 15 janvier de l'année de la partie.
-- **Budget** : 20 points par joueur, à répartir entre les paris.
+- **Budget** : 20 💀 par joueur, à répartir entre les paris.
 
 ## People
 
@@ -59,6 +59,8 @@ la même People : pour miser davantage, il augmente la mise de son pari existant
 ## Décès
 
 Le bot vérifie toutes les 15 minutes sur Wikidata si des People sont mortes et l'annonce dans le groupe. Dans un groupe à sujets, `/ici` tapé dans un sujet y envoie les annonces (sinon elles vont dans « General »).
+
+Du 1er au 15 janvier, à minuit (heure de Paris), le bot rappelle chaque jour combien de jours il reste pour parier ; le message du 1er janvier souhaite en plus la bienvenue.
 Un décès peut aussi être saisi à la main dans la Mini App. Seuls comptent les décès survenus
 pendant l'année de la partie (ou avant son début, qui retirent la People), et la date ne peut
 pas être dans le futur.

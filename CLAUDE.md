@@ -26,6 +26,10 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
 - Une People qui meurt pendant la phase de lancement rapporte ses points, mais elle et les
   paris qui la concernent deviennent non modifiables, et aucun nouveau pari n'est possible.
 - Git : Claude peut commiter et pousser librement sur le repo.
+- La monnaie du jeu (mises et gains) s'affiche « 💀 » (ex. « 20 💀 »), plus « points ».
+- Du 1er au 15 janvier à minuit (Paris), compte à rebours dans le groupe ; texte imposé :
+  « Ne soyez pas en Petretard sur votre Nécroloto ! Il vous reste x jours pour dépenser vos 💀
+  ou les redistribuer ! », précédé d'un message de bienvenue le 1er janvier.
 
 ## Stack (validée)
 

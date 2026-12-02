@@ -13,14 +13,14 @@ export function StakeStepper(props: { state: GameResponse; personId: number; act
   const set = (value: number) => actions.run(() => actions.game.setBet(personId, value));
   return (
     <div class="stepper" aria-label="Ma mise">
-      <button disabled={actions.busy || stake === 0} onClick={() => set(stake - 1)} aria-label="Retirer un point">
+      <button disabled={actions.busy || stake === 0} onClick={() => set(stake - 1)} aria-label="Retirer un 💀">
         −
       </button>
       <span class={stake > 0 ? "stake on" : "stake"}>{stake}</span>
       <button
         disabled={actions.busy || available(state) <= 0}
         onClick={() => set(stake + 1)}
-        aria-label="Ajouter un point"
+        aria-label="Ajouter un 💀"
       >
         +
       </button>

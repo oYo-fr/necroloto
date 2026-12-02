@@ -1,4 +1,5 @@
 import { canRecordDeath, deathOutcome, todayIn } from "../engine/index.js";
+import { announce } from "./announce.js";
 import * as db from "./db.js";
 import type { Deps } from "./deps.js";
 import type { Env } from "./env.js";
@@ -68,17 +69,5 @@ async function resolveWikidataIds(env: Env, deps: Deps, gameIds: number[]) {
     }
   } catch (err) {
     console.error("Could not resolve Wikidata ids", err);
-  }
-}
-
-/** Posts in the chat's announcement topic, or in General if that topic is gone. */
-async function announce(env: Env, deps: Deps, chatId: number, text: string) {
-  const threadId = await db.getAnnounceThread(env.DB, chatId);
-  try {
-    await deps.sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, text, threadId);
-  } catch (err) {
-    if (threadId === undefined) throw err;
-    console.error(`Announcement topic ${threadId} of chat ${chatId} failed, posting in General`, err);
-    await deps.sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, text);
   }
 }
