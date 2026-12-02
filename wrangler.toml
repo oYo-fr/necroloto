@@ -10,13 +10,13 @@ crons = ["0 7 * * *"]
 binding = "DB"
 database_name = "necroloto"
 # Not a secret. Filled in after `wrangler d1 create necroloto` (see docs/deploiement.md).
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "1d8b6a1e-18fe-4e86-ba3c-6f081ece5ffa"
 migrations_dir = "migrations"
 
 [vars]
 TIME_ZONE = "Europe/Paris"
 # Bot username (without @) and Mini App short name, as set up with @BotFather.
-BOT_USERNAME = "necroloto_bot"
+BOT_USERNAME = "necrolobot"
 MINI_APP_NAME = "app"
 
 # Secrets, set with `wrangler secret put` (and in .dev.vars for `wrangler dev`):
