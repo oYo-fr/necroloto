@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { verifyInitData } from "../src/worker/auth.js";
 import { sendCountdown } from "../src/worker/countdown.js";
 import { checkDeaths } from "../src/worker/cron.js";
-import type { Deps } from "../src/worker/deps.js";
+import type { Deps, LinkButton } from "../src/worker/deps.js";
 import type { Env } from "../src/worker/env.js";
 import { setAnnounceThread } from "../src/worker/db.js";
 import { createApp } from "../src/worker/index.js";
@@ -119,7 +119,7 @@ describe("worker", () => {
   let now: Date;
   let members: Set<number>;
   let wikidataDeaths: Map<string, string>;
-  let sent: { chatId: number; text: string; threadId?: number }[];
+  let sent: { chatId: number; text: string; threadId?: number; button?: LinkButton }[];
   const deps: Deps = {
     now: () => now,
     isChatMember: async (_token, chatId, userId) => chatId === CHAT_ID && members.has(userId),
@@ -132,7 +132,7 @@ describe("worker", () => {
     lookupWikipediaMany: async (urls) =>
       new Map(urls.map((u) => [u, u.endsWith("/Cadet") ? { wikidataId: "Q5", name: "Cadet", birthDate: null, deathDate: null } : null])),
     fetchDeathDates: async (ids) => new Map([...wikidataDeaths].filter(([id]) => ids.includes(id))),
-    sendMessage: async (_token, chatId, text, threadId) => void sent.push({ chatId, text, threadId }),
+    sendMessage: async (_token, chatId, text, threadId, button) => void sent.push({ chatId, text, threadId, button }),
   };
   const app = createApp(deps);
 
@@ -378,6 +378,10 @@ describe("worker", () => {
     expect(sent[0]!.chatId).toBe(CHAT_ID);
     expect(sent[0]!.text).toContain("bienvenue dans le Nécroloto 2027");
     expect(sent[0]!.text).toContain("Il vous reste 15 jours pour dépenser vos 💀 ou les redistribuer !");
+    expect(sent[0]!.button).toEqual({
+      text: "Ouvrir le Nécroloto",
+      url: `https://t.me/test_bot/app?startapp=${CHAT_ID}`,
+    });
 
     await setAnnounceThread(env.DB, CHAT_ID, 42);
     now = new Date("2027-01-01T23:00:05Z"); // January 2nd
