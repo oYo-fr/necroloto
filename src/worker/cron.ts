@@ -33,7 +33,7 @@ export async function checkDeaths(env: Env, deps: Deps): Promise<number> {
       await db.deletePerson(env.DB, game.id, person.id);
       messages.push({ chatId: game.chat_id, text: voidedDeathText(person.name, date, game.year) });
     } else {
-      await db.setDeathDate(env.DB, person.id, date);
+      await db.setDeathDate(env.DB, person.id, date, deps.now().getTime());
       paidByGame.set(game.id, [...(paidByGame.get(game.id) ?? []), person.id]);
     }
   }

@@ -60,8 +60,12 @@ export interface GameState {
 }
 
 export interface GameResponse extends GameState {
-  /** `isPlayer`: the caller already has a player in this game (bets, or a claimed import). */
-  me: { id: number; isPlayer: boolean };
+  /**
+   * `isPlayer`: the caller already has a player in this game (bets, or a claimed import).
+   * `unseenDeaths`: people whose recent death the caller has not seen announced in the
+   * Mini App yet, oldest death first.
+   */
+  me: { id: number; isPlayer: boolean; unseenDeaths: number[] };
 }
 
 /**

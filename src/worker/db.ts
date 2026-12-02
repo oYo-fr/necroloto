@@ -17,6 +17,7 @@ export interface PersonRow {
   wiki_url: string | null;
   wikidata_id: string | null;
   added_by: number;
+  death_recorded_at: number | null;
 }
 
 export interface PlayerRow {
@@ -142,11 +143,28 @@ export async function updatePerson(
   return row!;
 }
 
-export async function setDeathDate(db: D1Database, personId: number, deathDate: IsoDate) {
+export async function setDeathDate(db: D1Database, personId: number, deathDate: IsoDate, nowMs: number) {
   await db
-    .prepare("UPDATE people SET death_date = ?2 WHERE id = ?1 AND death_date IS NULL")
-    .bind(personId, deathDate)
+    .prepare("UPDATE people SET death_date = ?2, death_recorded_at = ?3 WHERE id = ?1 AND death_date IS NULL")
+    .bind(personId, deathDate, nowMs)
     .run();
+}
+
+/** People of the game whose death the user has already seen announced in the Mini App. */
+export async function listSeenDeaths(db: D1Database, gameId: number, userId: number): Promise<Set<number>> {
+  const { results } = await db
+    .prepare("SELECT person_id FROM deaths_seen WHERE game_id = ?1 AND user_id = ?2")
+    .bind(gameId, userId)
+    .all<{ person_id: number }>();
+  return new Set(results.map((r) => r.person_id));
+}
+
+export async function markDeathsSeen(db: D1Database, gameId: number, userId: number, personIds: number[]) {
+  if (personIds.length === 0) return;
+  const insert = db.prepare(
+    "INSERT OR IGNORE INTO deaths_seen (game_id, user_id, person_id) VALUES (?1, ?2, ?3)",
+  );
+  await db.batch(personIds.map((id) => insert.bind(gameId, userId, id)));
 }
 
 /** Removes a person and the bets on them, whose stakes go back to the players. */

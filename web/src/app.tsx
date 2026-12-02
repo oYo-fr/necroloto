@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { GameResponse, GamesResponse, Phase } from "../../src/shared/api";
 import { api, errorMessage, gameApi, type GameApi } from "./api";
+import { DeathPopup, deathSteps, type DeathStep } from "./death-popups";
 import { fmtDate } from "./format";
 import { MyBetsTab } from "./my-bets";
 import { PeopleTab } from "./people";
@@ -40,6 +41,9 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("people");
   const game = useMemo(() => (year === null ? null : gameApi(year)), [year]);
+  const [popups, setPopups] = useState<DeathStep[]>([]);
+  /** Deaths already queued for announcement, so a state refresh does not queue them again. */
+  const queued = useRef(new Set<string>());
 
   useEffect(() => {
     api.games().then((g) => {
@@ -55,6 +59,29 @@ export function App() {
     localStorage.setItem(YEAR_KEY, String(year));
     game.load().then(setState, (err) => setFatal(errorMessage(err)));
   }, [game]);
+
+  // Announces the deaths this member has not seen yet, once per death.
+  useEffect(() => {
+    if (!state) return;
+    const fresh = state.me.unseenDeaths.filter((id) => !queued.current.has(`${state.game.year}:${id}`));
+    if (fresh.length === 0) return;
+    fresh.forEach((id) => queued.current.add(`${state.game.year}:${id}`));
+    setPopups((queue) => [...queue, ...deathSteps(state, fresh)]);
+  }, [state]);
+
+  function closePopup() {
+    const [step, ...rest] = popups;
+    setPopups(rest);
+    // The death window ends the announcement of a death: remember it was seen.
+    if (step && step.kind === "death" && !step.test) game?.markDeathsSeen([step.personId]).catch(() => {});
+  }
+
+  // TEMPORARY: replays the announcement of the latest death, faking a win if needed.
+  function testPopups() {
+    const dead = state?.people.filter((p) => p.deadInGame).sort((a, b) => b.deathDate!.localeCompare(a.deathDate!));
+    if (!state || !dead?.length) return setError("Aucun décès dans cette partie pour tester.");
+    setPopups(deathSteps(state, [dead[0]!.id], true));
+  }
 
   useEffect(() => {
     if (!error) return;
@@ -90,6 +117,9 @@ export function App() {
       <header class="header">
         <div class="title-row">
           <h1>Nécroloto</h1>
+          <button class="chip" style={{ marginRight: "auto" }} onClick={testPopups} title="Tester les annonces de décès (temporaire)">
+            🧪
+          </button>
           <div class="years">
             {[...games.years].reverse().map((y) => (
               <button key={y} class={y === year ? "chip active" : "chip"} onClick={() => setYear(y)}>
@@ -131,6 +161,14 @@ export function App() {
           </main>
           <footer class="footer">Âges et NecroScores au {fmtDate(state.game.refDate)}.</footer>
         </>
+      )}
+      {state && popups[0] && (
+        <DeathPopup
+          key={`${popups[0].kind}-${popups[0].personId}-${popups.length}`}
+          state={state}
+          step={popups[0]}
+          onClose={closePopup}
+        />
       )}
       {error && (
         <div class="toast" role="alert" onClick={() => setError(null)}>

@@ -45,6 +45,7 @@ export function gameApi(year: number) {
       request<GameResponse>("POST", `${base}/people/${id}/death`, { deathDate }),
     setBet: (personId: number, stake: number) => request<GameResponse>("PUT", `${base}/bets/${personId}`, { stake }),
     claim: (playerId: number) => request<GameResponse>("POST", `${base}/players/${playerId}/claim`),
+    markDeathsSeen: (personIds: number[]) => request<{ ok: true }>("POST", `${base}/deaths/seen`, { personIds }),
   };
 }
 

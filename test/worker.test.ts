@@ -366,6 +366,24 @@ describe("worker", () => {
     expect((await call(2, "POST", "/games/2027/players/-2/claim")).json.error).toBe("already_player");
   });
 
+  it("tells each member once about recent deaths, in the Mini App", async () => {
+    await addPerson(1, "Doyenne", "1930-03-01", "https://fr.wikipedia.org/wiki/Doyenne");
+    now = new Date("2027-05-02T07:00:00Z");
+    wikidataDeaths.set("Q1", "2027-05-01");
+    await checkDeaths(env, deps);
+
+    const { json } = await call(1, "GET", "/games/2027");
+    const doyenne = json.people.find((p) => p.name === "Doyenne")!;
+    expect(json.me.unseenDeaths).toEqual([doyenne.id]);
+
+    expect((await call(1, "POST", "/games/2027/deaths/seen", { personIds: [doyenne.id] })).status).toBe(200);
+    expect((await call(1, "GET", "/games/2027")).json.me.unseenDeaths).toEqual([]);
+    expect((await call(2, "GET", "/games/2027")).json.me.unseenDeaths).toEqual([doyenne.id]);
+
+    now = new Date("2027-06-15T07:00:00Z"); // over 30 days later: old news
+    expect((await call(2, "GET", "/games/2027")).json.me.unseenDeaths).toEqual([]);
+  });
+
   it("counts down the days left to bet at midnight, from January 1st to 15th", async () => {
     now = new Date("2026-12-20T12:00:00Z");
     await addPerson(1, "Doyenne", "1930-03-01"); // prepares the 2027 game in this chat

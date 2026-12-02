@@ -23,6 +23,9 @@ type AppEnv = {
   Variables: { user: TelegramUser; chatId: number; today: IsoDate; game: db.GameRow };
 };
 
+/** Deaths recorded longer ago than this are not announced in the Mini App any more. */
+const DEATH_NEWS_MS = 30 * 24 * 3600 * 1000;
+
 /** A membership check stays valid this long before Telegram is asked again. */
 const MEMBER_CACHE_MS = 24 * 3600 * 1000;
 
@@ -118,13 +121,23 @@ export function createApi(deps: Deps) {
 
   async function gameState(c: Context<AppEnv>): Promise<GameResponse> {
     const g = c.var.game;
-    const [people, bets, players, isPlayer] = await Promise.all([
+    const [people, bets, players, isPlayer, seen] = await Promise.all([
       db.listPeople(c.env.DB, g.id),
       db.listBets(c.env.DB, g.id),
       db.listPlayers(c.env.DB, g.id),
       db.isPlayer(c.env.DB, g.id, c.var.user.id),
+      db.listSeenDeaths(c.env.DB, g.id, c.var.user.id),
     ]);
-    return { ...buildGameState(g, people, bets, players, c.var.today), me: { id: c.var.user.id, isPlayer } };
+    const state = buildGameState(g, people, bets, players, c.var.today);
+    const since = deps.now().getTime() - DEATH_NEWS_MS;
+    const recent = new Set(
+      people.filter((p) => p.death_recorded_at !== null && p.death_recorded_at >= since).map((p) => p.id),
+    );
+    const unseenDeaths = state.people
+      .filter((p) => p.deadInGame && recent.has(p.id) && !seen.has(p.id))
+      .sort((a, b) => a.deathDate!.localeCompare(b.deathDate!))
+      .map((p) => p.id);
+    return { ...state, me: { id: c.var.user.id, isPlayer, unseenDeaths } };
   }
 
   /** Validates a person form and resolves its Wikidata id from the Wikipedia link. */
@@ -195,7 +208,7 @@ export function createApi(deps: Deps) {
     const check = canRecordDeath(db.gameConfig(g), c.var.today, db.toPerson(row), body.deathDate);
     if (!check.ok) return fail(c, check.error, 409);
     if (deathOutcome(db.gameConfig(g), body.deathDate) === "voids") await db.deletePerson(c.env.DB, g.id, row.id);
-    else await db.setDeathDate(c.env.DB, row.id, body.deathDate);
+    else await db.setDeathDate(c.env.DB, row.id, body.deathDate, deps.now().getTime());
     return c.json(await gameState(c));
   });
 
@@ -225,6 +238,14 @@ export function createApi(deps: Deps) {
     if (await db.isPlayer(c.env.DB, g.id, c.var.user.id)) return fail(c, "already_player", 409);
     await db.claimPlayer(c.env.DB, g.id, importedId, c.var.user.id);
     return c.json(await gameState(c));
+  });
+
+  /** The caller has seen these deaths announced: the Mini App will not show them again. */
+  game.post("/deaths/seen", async (c) => {
+    const ids = (await readJson(c))?.personIds;
+    if (!Array.isArray(ids) || !ids.every((id) => Number.isInteger(id))) return fail(c, "bad_request", 400);
+    await db.markDeathsSeen(c.env.DB, c.var.game.id, c.var.user.id, ids as number[]);
+    return c.json({ ok: true });
   });
 
   api.route("/games/:year", game);
