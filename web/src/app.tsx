@@ -73,14 +73,7 @@ export function App() {
     const [step, ...rest] = popups;
     setPopups(rest);
     // The death window ends the announcement of a death: remember it was seen.
-    if (step && step.kind === "death" && !step.test) game?.markDeathsSeen([step.personId]).catch(() => {});
-  }
-
-  // TEMPORARY: replays the announcement of the latest death, faking a win if needed.
-  function testPopups() {
-    const dead = state?.people.filter((p) => p.deadInGame).sort((a, b) => b.deathDate!.localeCompare(a.deathDate!));
-    if (!state || !dead?.length) return setError("Aucun décès dans cette partie pour tester.");
-    setPopups(deathSteps(state, [dead[0]!.id], true));
+    if (step && step.kind === "death") game?.markDeathsSeen([step.personId]).catch(() => {});
   }
 
   useEffect(() => {
@@ -117,9 +110,6 @@ export function App() {
       <header class="header">
         <div class="title-row">
           <h1>Nécroloto</h1>
-          <button class="chip" style={{ marginRight: "auto" }} onClick={testPopups} title="Tester les annonces de décès (temporaire)">
-            🧪
-          </button>
           <div class="years">
             {[...games.years].reverse().map((y) => (
               <button key={y} class={y === year ? "chip active" : "chip"} onClick={() => setYear(y)}>

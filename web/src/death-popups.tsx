@@ -5,22 +5,20 @@ import { haptic } from "./telegram";
 
 /**
  * One window of the death announcement: "win" congratulates the caller when they won on
- * this death, then "death" says who died and who won. `test` steps come from the temporary
- * test button: they fake a win if needed and are not marked as seen.
+ * this death, then "death" says who died and who won.
  */
 export interface DeathStep {
   kind: "win" | "death";
   personId: number;
-  test?: boolean;
 }
 
 /** Steps for the given deaths, oldest first: the win window (if any) before each death window. */
-export function deathSteps(state: GameResponse, personIds: number[], test = false): DeathStep[] {
+export function deathSteps(state: GameResponse, personIds: number[]): DeathStep[] {
   return personIds.flatMap((personId) => {
     const won = myGain(state, personId) > 0;
     return [
-      ...(won || test ? [{ kind: "win" as const, personId, test }] : []),
-      { kind: "death" as const, personId, test },
+      ...(won ? [{ kind: "win" as const, personId }] : []),
+      { kind: "death" as const, personId },
     ];
   });
 }
@@ -33,7 +31,7 @@ export function DeathPopup(props: { state: GameResponse; step: DeathStep; onClos
   const person = state.people.find((p) => p.id === step.personId);
   if (!person) return null;
   return step.kind === "win" ? (
-    <WinPopup state={state} person={person} test={step.test} onClose={onClose} />
+    <WinPopup state={state} person={person} onClose={onClose} />
   ) : (
     <DeathNotice state={state} person={person} onClose={onClose} />
   );
@@ -55,8 +53,8 @@ const JOKES = [
 const RAIN = ["👼", "💀", "⚰️", "🪦", "💸", "✨", "🕯️", "👼", "💀"];
 const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!;
 
-function WinPopup(props: { state: GameResponse; person: PersonView; test?: boolean; onClose(): void }) {
-  const { state, person, test, onClose } = props;
+function WinPopup(props: { state: GameResponse; person: PersonView; onClose(): void }) {
+  const { state, person, onClose } = props;
   const [title, joke] = useMemo(() => [pick(TITLES), pick(JOKES)], [person.id]);
   const drops = useMemo(
     () =>
@@ -70,12 +68,10 @@ function WinPopup(props: { state: GameResponse; person: PersonView; test?: boole
     [person.id],
   );
 
-  let gain = myGain(state, person.id);
-  // The test button fakes a win when the caller did not bet on this person.
-  if (gain === 0 && test) gain = Math.max(7.5, ...state.bets.filter((b) => b.personId === person.id).map((b) => b.gain));
+  const gain = myGain(state, person.id);
   const shown = useCountUp(gain, 1400);
 
-  const rank = rankOf(state) ?? (test ? rankWith(state, gain) : null);
+  const rank = rankOf(state);
   useEffect(() => haptic("success"), []);
 
   return (
@@ -121,11 +117,6 @@ function rankOf(state: GameResponse): { rank: number; of: number } | null {
   const me = state.ranking.find((p) => p.playerId === state.me.id);
   if (!me) return null;
   return { rank: state.ranking.filter((p) => p.gains > me.gains).length + 1, of: state.ranking.length };
-}
-
-/** Test only: the place a new player with these gains would take. */
-function rankWith(state: GameResponse, gains: number) {
-  return { rank: state.ranking.filter((p) => p.gains > gains).length + 1, of: state.ranking.length + 1 };
 }
 
 function rankText(rank: number, of: number): string {
