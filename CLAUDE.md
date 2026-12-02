@@ -73,7 +73,11 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   vérifie l'appartenance au groupe avec `getChatMember`, en cache 24 h.
 - Tests du Worker sous Node, avec un faux D1 sur `node:sqlite` (`test/helpers/d1.ts`) :
   `@cloudflare/vitest-pool-workers` ne supporte pas encore vitest 5.
-- Déploiement : [docs/deploiement.md](docs/deploiement.md).
+- Déploiement : [docs/deploiement.md](docs/deploiement.md). Worker en ligne sur
+  `https://necroloto.yoann-diguet.workers.dev`, bot `@necrolobot`.
+- Le conteneur définit `TELEGRAM_*` et `CLOUDFLARE_*` vides : pour wrangler, charger `.env`
+  avec `set -a && . ./.env && set +a` (`node --env-file` ne remplace pas une variable déjà
+  définie).
 - Commandes : `npm test`, `npm run typecheck`, `npm run dev`, `npm run deploy`.
 
 ## Particularités connues de l'Excel (non reproduites)
