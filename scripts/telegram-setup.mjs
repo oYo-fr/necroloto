@@ -39,6 +39,7 @@ await call("setMyCommands", {
   commands: [
     { command: "necroloto", description: "Ouvrir la partie de l'année" },
     { command: "classement", description: "Afficher le classement" },
+    { command: "ici", description: "Publier les annonces de décès dans ce sujet" },
     { command: "aide", description: "Aide" },
   ],
 });

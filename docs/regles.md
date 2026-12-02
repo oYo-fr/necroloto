@@ -58,7 +58,7 @@ la même People : pour miser davantage, il augmente la mise de son pari existant
 
 ## Décès
 
-Le bot vérifie toutes les 15 minutes sur Wikidata si des People sont mortes et l'annonce dans le groupe.
+Le bot vérifie toutes les 15 minutes sur Wikidata si des People sont mortes et l'annonce dans le groupe. Dans un groupe à sujets, `/ici` tapé dans un sujet y envoie les annonces (sinon elles vont dans « General »).
 Un décès peut aussi être saisi à la main dans la Mini App. Seuls comptent les décès survenus
 pendant l'année de la partie (ou avant son début, qui retirent la People), et la date ne peut
 pas être dans le futur.

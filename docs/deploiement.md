@@ -84,7 +84,7 @@ le cron et l'authentification.
 | `/` | Mini App (fichiers de `web/dist`). |
 | `/api/*` | API de la Mini App, authentifiée par la signature `initData` de Telegram. |
 | `GET /health` | Vérification que le Worker répond. |
-| Cron toutes les 15 minutes | Cherche les décès sur Wikidata (P570) et les annonce dans le groupe. |
+| Cron toutes les 15 minutes | Cherche les décès sur Wikidata (P570) et les annonce dans le groupe (dans le sujet choisi avec `/ici` pour un groupe à sujets). |
 
 La Mini App est ouverte par un lien `https://t.me/<bot>/<app>?startapp=<id du groupe>` : le
 paramètre signé `start_param` désigne la partie, et le Worker vérifie auprès de Telegram que

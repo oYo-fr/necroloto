@@ -11,6 +11,7 @@ const HELP = [
   "",
   "/necroloto — ouvrir la partie de l'année",
   "/classement — afficher le classement",
+  "/ici — publier les annonces de décès dans ce sujet du groupe",
   "/aide — cette aide",
 ].join("\n");
 
@@ -61,6 +62,18 @@ export function createBot(env: Env, deps: Deps): Bot {
       db.listPlayers(env.DB, game.id),
     ]);
     await ctx.reply(rankingText(buildGameState(game, people, bets, players, today)), { parse_mode: "HTML" });
+  });
+
+  bot.command("ici", async (ctx) => {
+    if (!isGroup(ctx)) return ctx.reply(HELP);
+    // In a forum, message_thread_id is also set on replies outside topics: only topic messages count.
+    const threadId = ctx.msg.is_topic_message ? ctx.msg.message_thread_id : undefined;
+    await db.setAnnounceThread(env.DB, ctx.chat.id, threadId);
+    await ctx.reply(
+      threadId === undefined
+        ? "📣 Les annonces de décès seront publiées dans le fil principal du groupe."
+        : "📣 Les annonces de décès seront publiées dans ce sujet.",
+    );
   });
 
   bot.catch((err) => console.error("Bot error", err.error));

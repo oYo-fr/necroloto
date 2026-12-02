@@ -6,7 +6,7 @@ import { deathText, voidedDeathText } from "./messages.js";
 import { buildGameState } from "./state.js";
 
 /**
- * Daily check: records the deaths Wikidata knows about and announces them in each group.
+ * Periodic check (every 15 minutes): records the deaths Wikidata knows about and announces them in each group.
  * Next year's games are checked too (a death before they start removes the person), and
  * the previous year's in January, for late Wikidata updates.
  */
@@ -49,9 +49,9 @@ export async function checkDeaths(env: Env, deps: Deps): Promise<number> {
   }
 
   for (const { chatId, text } of messages) {
-    await deps
-      .sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, text)
-      .catch((err) => console.error(`Could not announce death in chat ${chatId}`, err));
+    await announce(env, deps, chatId, text).catch((err) =>
+      console.error(`Could not announce death in chat ${chatId}`, err),
+    );
   }
   return messages.length;
 }
@@ -68,5 +68,17 @@ async function resolveWikidataIds(env: Env, deps: Deps, gameIds: number[]) {
     }
   } catch (err) {
     console.error("Could not resolve Wikidata ids", err);
+  }
+}
+
+/** Posts in the chat's announcement topic, or in General if that topic is gone. */
+async function announce(env: Env, deps: Deps, chatId: number, text: string) {
+  const threadId = await db.getAnnounceThread(env.DB, chatId);
+  try {
+    await deps.sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, text, threadId);
+  } catch (err) {
+    if (threadId === undefined) throw err;
+    console.error(`Announcement topic ${threadId} of chat ${chatId} failed, posting in General`, err);
+    await deps.sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, text);
   }
 }

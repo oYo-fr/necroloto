@@ -4,6 +4,7 @@ import { verifyInitData } from "../src/worker/auth.js";
 import { checkDeaths } from "../src/worker/cron.js";
 import type { Deps } from "../src/worker/deps.js";
 import type { Env } from "../src/worker/env.js";
+import { setAnnounceThread } from "../src/worker/db.js";
 import { createApp } from "../src/worker/index.js";
 import type { GameResponse } from "../src/shared/api.js";
 import { claimDate, lookupWikipediaMany, parseWikipediaUrl } from "../src/worker/wikidata.js";
@@ -117,7 +118,7 @@ describe("worker", () => {
   let now: Date;
   let members: Set<number>;
   let wikidataDeaths: Map<string, string>;
-  let sent: { chatId: number; text: string }[];
+  let sent: { chatId: number; text: string; threadId?: number }[];
   const deps: Deps = {
     now: () => now,
     isChatMember: async (_token, chatId, userId) => chatId === CHAT_ID && members.has(userId),
@@ -130,7 +131,7 @@ describe("worker", () => {
     lookupWikipediaMany: async (urls) =>
       new Map(urls.map((u) => [u, u.endsWith("/Cadet") ? { wikidataId: "Q5", name: "Cadet", birthDate: null, deathDate: null } : null])),
     fetchDeathDates: async (ids) => new Map([...wikidataDeaths].filter(([id]) => ids.includes(id))),
-    sendMessage: async (_token, chatId, text) => void sent.push({ chatId, text }),
+    sendMessage: async (_token, chatId, text, threadId) => void sent.push({ chatId, text, threadId }),
   };
   const app = createApp(deps);
 
@@ -252,9 +253,37 @@ describe("worker", () => {
     expect(sent[0]!.text).toContain("Doyenne");
     expect(sent[0]!.text).toContain("Joueur 1 : +2 pts");
 
+    expect(sent[0]!.threadId).toBeUndefined();
+
     expect(await checkDeaths(env, deps)).toBe(0);
     const { json: after } = await call(1, "GET", "/games/2027");
     expect(after.people.find((p) => p.name === "Doyenne")!.deathDate).toBe("2027-05-01");
+  });
+
+  it("announces deaths in the chosen forum topic, or in General if it is gone", async () => {
+    await addPerson(1, "Doyenne", "1930-03-01", "https://fr.wikipedia.org/wiki/Doyenne");
+    await setAnnounceThread(env.DB, CHAT_ID, 42);
+    now = new Date("2027-05-02T07:00:00Z");
+    wikidataDeaths.set("Q1", "2027-05-01");
+    const failing: Deps = {
+      ...deps,
+      sendMessage: async (token, chatId, text, threadId) => {
+        if (threadId === 42) throw new Error("message thread not found");
+        return deps.sendMessage(token, chatId, text, threadId);
+      },
+    };
+    expect(await checkDeaths(env, failing)).toBe(1);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.threadId).toBeUndefined();
+  });
+
+  it("posts announcements in the topic set with /ici", async () => {
+    await addPerson(1, "Doyenne", "1930-03-01", "https://fr.wikipedia.org/wiki/Doyenne");
+    await setAnnounceThread(env.DB, CHAT_ID, 42);
+    now = new Date("2027-05-02T07:00:00Z");
+    wikidataDeaths.set("Q1", "2027-05-01");
+    expect(await checkDeaths(env, deps)).toBe(1);
+    expect(sent[0]!.threadId).toBe(42);
   });
 
   it("finds the Wikidata id of people imported with only a Wikipedia link", async () => {

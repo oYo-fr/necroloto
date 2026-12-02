@@ -301,3 +301,22 @@ export async function saveMemberCheck(db: D1Database, chatId: number, userId: nu
     .bind(chatId, userId, nowMs)
     .run();
 }
+
+/** Forum topic where announcements go in this chat; undefined for the General topic. */
+export async function getAnnounceThread(db: D1Database, chatId: number): Promise<number | undefined> {
+  const row = await db
+    .prepare("SELECT announce_thread_id FROM chat_settings WHERE chat_id = ?1")
+    .bind(chatId)
+    .first<{ announce_thread_id: number | null }>();
+  return row?.announce_thread_id ?? undefined;
+}
+
+export async function setAnnounceThread(db: D1Database, chatId: number, threadId: number | undefined) {
+  await db
+    .prepare(
+      `INSERT INTO chat_settings (chat_id, announce_thread_id) VALUES (?1, ?2)
+       ON CONFLICT (chat_id) DO UPDATE SET announce_thread_id = ?2`,
+    )
+    .bind(chatId, threadId ?? null)
+    .run();
+}

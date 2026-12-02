@@ -9,7 +9,8 @@ export interface Deps {
   lookupWikipedia(url: string): Promise<WikiPerson | null>;
   lookupWikipediaMany(urls: string[]): Promise<Map<string, WikiPerson | null>>;
   fetchDeathDates(wikidataIds: string[]): Promise<Map<string, IsoDate>>;
-  sendMessage(botToken: string, chatId: number, text: string): Promise<void>;
+  /** Sends to a forum topic when threadId is given, else to the General topic. */
+  sendMessage(botToken: string, chatId: number, text: string, threadId?: number): Promise<void>;
 }
 
 export const liveDeps: Deps = {
@@ -18,11 +19,11 @@ export const liveDeps: Deps = {
   lookupWikipedia: (url) => lookupWikipedia(url),
   lookupWikipediaMany: (urls) => lookupWikipediaMany(urls),
   fetchDeathDates: (ids) => fetchDeathDates(ids),
-  async sendMessage(botToken, chatId, text) {
+  async sendMessage(botToken, chatId, text, threadId) {
     const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML" }),
+      body: JSON.stringify({ chat_id: chatId, message_thread_id: threadId, text, parse_mode: "HTML" }),
     });
     if (!res.ok) throw new Error(`sendMessage answered ${res.status}`);
   },
