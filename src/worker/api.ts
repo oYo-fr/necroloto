@@ -183,7 +183,7 @@ export function createApi(deps: Deps) {
   });
 
   /**
-   * Records a death by hand, when the daily Wikidata check has not seen it. A death
+   * Records a death by hand, when the Wikidata check has not seen it. A death
    * before the game started removes the person and gives the stakes back.
    */
   game.post("/people/:id/death", async (c) => {

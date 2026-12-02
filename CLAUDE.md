@@ -32,7 +32,7 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
 - **Cloudflare Workers** (offre gratuite) : un seul Worker sert le webhook du bot, l'API de
   la Mini App et les fichiers statiques de la Mini App, en HTTPS.
 - **Cloudflare D1** (SQLite) pour les données.
-- **Cron Trigger** quotidien pour détecter les décès via Wikidata (propriété P570).
+- **Cron Trigger** toutes les 15 minutes pour détecter les décès via Wikidata (propriété P570).
 - **grammY** pour le bot, **Hono** pour l'API, **Vite** pour la Mini App.
 - Les requêtes de la Mini App sont authentifiées en vérifiant la signature `initData`
   fournie par Telegram.

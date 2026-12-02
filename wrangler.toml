@@ -7,9 +7,9 @@ compatibility_date = "2026-11-01"
 [assets]
 directory = "./web/dist"
 
-# Daily check of deaths on Wikidata, at 07:00 UTC (8 or 9 a.m. in Paris).
+# Check of deaths on Wikidata every 15 minutes (96 runs a day, well within the free plan).
 [triggers]
-crons = ["0 7 * * *"]
+crons = ["*/15 * * * *"]
 
 [[d1_databases]]
 binding = "DB"

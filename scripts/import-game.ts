@@ -11,7 +11,7 @@
  *
  * Each person's Wikidata id is looked up from their Wikipedia link and differences with
  * Wikidata are reported on stderr. If Wikidata cannot be reached, the import goes on
- * without ids: the daily check finds them from the Wikipedia links.
+ * without ids: the death check finds them from the Wikipedia links.
  */
 import { readFileSync } from "node:fs";
 import { lookupWikipediaMany } from "../src/worker/wikidata.js";

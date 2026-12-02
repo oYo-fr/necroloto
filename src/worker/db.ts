@@ -175,7 +175,7 @@ export async function findDuplicate(
   return row !== null;
 }
 
-/** Alive people of the given games who have a Wikidata id, for the daily death check. */
+/** Alive people of the given games who have a Wikidata id, for the death check. */
 export async function listAliveWithWikidata(db: D1Database, gameIds: number[]): Promise<PersonRow[]> {
   if (gameIds.length === 0) return [];
   const marks = gameIds.map((_, i) => `?${i + 1}`).join(", ");
