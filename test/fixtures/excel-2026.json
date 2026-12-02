@@ -1,0 +1,978 @@
+{
+ "refDate": "2026-01-15",
+ "budget": 20,
+ "people": [
+  {
+   "name": "Akihito",
+   "birth": "1933-12-23",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Akihito",
+   "age": 92,
+   "necroScore": 25,
+   "odds": 5
+  },
+  {
+   "name": "Aldo Maccione",
+   "birth": "1935-11-27",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Aldo_Maccione",
+   "age": 90,
+   "necroScore": 27,
+   "odds": 5
+  },
+  {
+   "name": "Ali Khamenei",
+   "birth": "1939-04-19",
+   "death": "2026-02-28",
+   "wiki": "https://fr.wikipedia.org/wiki/Ali_Khamenei",
+   "age": 86,
+   "necroScore": 31,
+   "odds": 5
+  },
+  {
+   "name": "Anne Vernon",
+   "birth": "1924-01-09",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Anne_Vernon",
+   "age": 102,
+   "necroScore": 15,
+   "odds": 5
+  },
+  {
+   "name": "Anthony Hopkins",
+   "birth": "1937-12-31",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Anthony_Hopkins",
+   "age": 88,
+   "necroScore": 29,
+   "odds": 5
+  },
+  {
+   "name": "Arlette Didier",
+   "birth": "1933-10-20",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Arlette_Didier",
+   "age": 92,
+   "necroScore": 25,
+   "odds": 5
+  },
+  {
+   "name": "Arnaud Denis",
+   "birth": "1983-01-26",
+   "death": "2026-09-22",
+   "wiki": "https://fr.wikipedia.org/wiki/Arnaud_Denis",
+   "age": 42,
+   "necroScore": 75,
+   "odds": 2.5
+  },
+  {
+   "name": "Barry Manilow",
+   "birth": "1943-06-17",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Barry_Manilow",
+   "age": 82,
+   "necroScore": 35,
+   "odds": 5
+  },
+  {
+   "name": "Ben Sasse",
+   "birth": "1972-02-22",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Ben_Sasse",
+   "age": 53,
+   "necroScore": 64,
+   "odds": 5
+  },
+  {
+   "name": "Bernadette Chirac",
+   "birth": "1933-05-18",
+   "death": "2026-06-06",
+   "wiki": "https://fr.wikipedia.org/wiki/Bernadette_Chirac",
+   "age": 92,
+   "necroScore": 25,
+   "odds": 1.666666667
+  },
+  {
+   "name": "Brigitte Fontaine",
+   "birth": "1939-06-24",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Brigitte_Fontaine",
+   "age": 86,
+   "necroScore": 31,
+   "odds": 5
+  },
+  {
+   "name": "Bruce Willis",
+   "birth": "1955-03-19",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Bruce_Willis",
+   "age": 70,
+   "necroScore": 47,
+   "odds": 5
+  },
+  {
+   "name": "Buzz Aldrin",
+   "birth": "1930-01-20",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Buzz_Aldrin",
+   "age": 95,
+   "necroScore": 22,
+   "odds": 5
+  },
+  {
+   "name": "Charles Biétry",
+   "birth": "1943-11-05",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Charles_Bi%C3%A9try",
+   "age": 82,
+   "necroScore": 35,
+   "odds": 2.5
+  },
+  {
+   "name": "Clint Eastwood",
+   "birth": "1930-05-31",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Clint_Eastwood",
+   "age": 95,
+   "necroScore": 22,
+   "odds": 1.666666667
+  },
+  {
+   "name": "Costa-Gavras",
+   "birth": "1933-02-12",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Costa-Gavras",
+   "age": 92,
+   "necroScore": 25,
+   "odds": 5
+  },
+  {
+   "name": "Dick Van Dyke",
+   "birth": "1925-12-13",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Dick_Van_Dyke",
+   "age": 100,
+   "necroScore": 17,
+   "odds": 2.5
+  },
+  {
+   "name": "Dominique Farrugia",
+   "birth": "1962-09-02",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Dominique_Farrugia",
+   "age": 63,
+   "necroScore": 54,
+   "odds": 5
+  },
+  {
+   "name": "Donald Trump",
+   "birth": "1946-06-14",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Donald_Trump",
+   "age": 79,
+   "necroScore": 38,
+   "odds": 2.5
+  },
+  {
+   "name": "Eddy Mitchell",
+   "birth": "1942-07-03",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Eddy_Mitchell",
+   "age": 83,
+   "necroScore": 34,
+   "odds": 5
+  },
+  {
+   "name": "Edgar Morin",
+   "birth": "1921-07-08",
+   "death": "2026-05-29",
+   "wiki": "https://fr.wikipedia.org/wiki/Edgar_Morin",
+   "age": 104,
+   "necroScore": 13,
+   "odds": 5
+  },
+  {
+   "name": "Édith Cresson",
+   "birth": "1934-01-27",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/%C3%89dith_Cresson",
+   "age": 91,
+   "necroScore": 26,
+   "odds": 5
+  },
+  {
+   "name": "Édouard Balladur",
+   "birth": "1929-05-02",
+   "death": "2026-08-31",
+   "wiki": "https://fr.wikipedia.org/wiki/%C3%89douard_Balladur",
+   "age": 96,
+   "necroScore": 21,
+   "odds": 5
+  },
+  {
+   "name": "Esther Rantzen",
+   "birth": "1940-06-22",
+   "death": "2026-10-01",
+   "wiki": "https://fr.wikipedia.org/wiki/Esther_Rantzen",
+   "age": 85,
+   "necroScore": 32,
+   "odds": 5
+  },
+  {
+   "name": "Ethel Caterham",
+   "birth": "1909-08-21",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Ethel_Caterham",
+   "age": 116,
+   "necroScore": 1,
+   "odds": 0
+  },
+  {
+   "name": "Florent Pagny",
+   "birth": "1961-11-06",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Florent_Pagny",
+   "age": 64,
+   "necroScore": 53,
+   "odds": 5
+  },
+  {
+   "name": "Gérard Hernandez",
+   "birth": "1933-01-20",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/G%C3%A9rard_Hernandez",
+   "age": 92,
+   "necroScore": 25,
+   "odds": 0
+  },
+  {
+   "name": "Ginette Kolinka",
+   "birth": "1925-02-04",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Ginette_Kolinka",
+   "age": 100,
+   "necroScore": 17,
+   "odds": 5
+  },
+  {
+   "name": "Harvey Weinstein",
+   "birth": "1952-03-19",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Harvey_Weinstein",
+   "age": 73,
+   "necroScore": 44,
+   "odds": 5
+  },
+  {
+   "name": "Hugues Aufray",
+   "birth": "1929-08-18",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Hugues_Aufray",
+   "age": 96,
+   "necroScore": 21,
+   "odds": 5
+  },
+  {
+   "name": "Isabelle Balkany",
+   "birth": "1947-09-20",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Isabelle_Balkany",
+   "age": 78,
+   "necroScore": 39,
+   "odds": 5
+  },
+  {
+   "name": "Jack Nicholson",
+   "birth": "1937-04-22",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Jack_Nicholson",
+   "age": 88,
+   "necroScore": 29,
+   "odds": 5
+  },
+  {
+   "name": "Jean Becker",
+   "birth": "1933-05-10",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Jean_Becker",
+   "age": 92,
+   "necroScore": 25,
+   "odds": 5
+  },
+  {
+   "name": "Jean-Pierre Castaldi",
+   "birth": "1944-10-01",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Jean-Pierre_Castaldi",
+   "age": 81,
+   "necroScore": 36,
+   "odds": 5
+  },
+  {
+   "name": "Joe Biden",
+   "birth": "1942-11-20",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Joe_Biden",
+   "age": 83,
+   "necroScore": 34,
+   "odds": 5
+  },
+  {
+   "name": "Juan Carlos I",
+   "birth": "1938-01-05",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Juan_Carlos_Ier",
+   "age": 88,
+   "necroScore": 29,
+   "odds": 5
+  },
+  {
+   "name": "Line Renaud",
+   "birth": "1928-07-02",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Line_Renaud",
+   "age": 97,
+   "necroScore": 20,
+   "odds": 1.666666667
+  },
+  {
+   "name": "Lula",
+   "birth": "1945-10-27",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Luiz_In%C3%A1cio_Lula_da_Silva",
+   "age": 80,
+   "necroScore": 37,
+   "odds": 5
+  },
+  {
+   "name": "Marthe Villalonga",
+   "birth": "1932-03-20",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Marthe_Villalonga",
+   "age": 93,
+   "necroScore": 24,
+   "odds": 5
+  },
+  {
+   "name": "Morgan Freeman",
+   "birth": "1937-06-01",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Morgan_Freeman",
+   "age": 88,
+   "necroScore": 29,
+   "odds": 5
+  },
+  {
+   "name": "Nadine De Rothschild",
+   "birth": "1932-04-18",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Nadine_de_Rothschild",
+   "age": 93,
+   "necroScore": 24,
+   "odds": 5
+  },
+  {
+   "name": "Nana Mouskouri",
+   "birth": "1934-10-13",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Nana_Mouskouri",
+   "age": 91,
+   "necroScore": 26,
+   "odds": 5
+  },
+  {
+   "name": "Phil Collins",
+   "birth": "1951-01-30",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Phil_Collins",
+   "age": 74,
+   "necroScore": 43,
+   "odds": 5
+  },
+  {
+   "name": "Philippe Bouvard",
+   "birth": "1929-12-06",
+   "death": "2026-08-24",
+   "wiki": "https://fr.wikipedia.org/wiki/Philippe_Bouvard",
+   "age": 96,
+   "necroScore": 21,
+   "odds": 1.666666667
+  },
+  {
+   "name": "Pierre Joxe",
+   "birth": "1934-11-28",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Pierre_Joxe",
+   "age": 91,
+   "necroScore": 26,
+   "odds": 5
+  },
+  {
+   "name": "Reina Sofía",
+   "birth": "1938-11-02",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Sophie_de_Gr%C3%A8ce_(1938)",
+   "age": 87,
+   "necroScore": 30,
+   "odds": 5
+  },
+  {
+   "name": "Renaud",
+   "birth": "1952-05-11",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Renaud",
+   "age": 73,
+   "necroScore": 44,
+   "odds": 5
+  },
+  {
+   "name": "Richard Bohringer",
+   "birth": "1942-01-16",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Richard_Bohringer",
+   "age": 83,
+   "necroScore": 34,
+   "odds": 5
+  },
+  {
+   "name": "Roman Polanski",
+   "birth": "1933-08-18",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Roman_Polanski",
+   "age": 92,
+   "necroScore": 25,
+   "odds": 5
+  },
+  {
+   "name": "Selena Gomez",
+   "birth": "1992-07-22",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Selena_Gomez",
+   "age": 33,
+   "necroScore": 84,
+   "odds": 5
+  },
+  {
+   "name": "Sophia Loren",
+   "birth": "1934-09-20",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Sophia_Loren",
+   "age": 91,
+   "necroScore": 26,
+   "odds": 5
+  },
+  {
+   "name": "Tylor Chase",
+   "birth": "1989-09-06",
+   "death": null,
+   "wiki": "https://en.wikipedia.org/wiki/Tylor_Chase",
+   "age": 36,
+   "necroScore": 81,
+   "odds": 5
+  },
+  {
+   "name": "Yoko Ono",
+   "birth": "1933-02-18",
+   "death": null,
+   "wiki": "https://fr.wikipedia.org/wiki/Yoko_Ono",
+   "age": 92,
+   "necroScore": 25,
+   "odds": 2.5
+  }
+ ],
+ "bets": [
+  {
+   "player": "Joueur 1",
+   "person": "Harvey Weinstein",
+   "stake": 2.0,
+   "value": 440,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 1",
+   "person": "Ginette Kolinka",
+   "stake": 1.0,
+   "value": 85,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 1",
+   "person": "Dick Van Dyke",
+   "stake": 1.0,
+   "value": 42.5,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 1",
+   "person": "Tylor Chase",
+   "stake": 2.0,
+   "value": 810,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 1",
+   "person": "Buzz Aldrin",
+   "stake": 2.0,
+   "value": 220,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 1",
+   "person": "Ben Sasse",
+   "stake": 3.0,
+   "value": 960,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 1",
+   "person": "Ali Khamenei",
+   "stake": 2.0,
+   "value": 310,
+   "gain": 310
+  },
+  {
+   "player": "Joueur 1",
+   "person": "Akihito",
+   "stake": 1.0,
+   "value": 125,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 1",
+   "person": "Esther Rantzen",
+   "stake": 3.0,
+   "value": 480,
+   "gain": 480
+  },
+  {
+   "player": "Joueur 1",
+   "person": "Charles Biétry",
+   "stake": 2.0,
+   "value": 175,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 1",
+   "person": "Arnaud Denis",
+   "stake": 1.0,
+   "value": 187.5,
+   "gain": 187.5
+  },
+  {
+   "player": "Joueur 2",
+   "person": "Richard Bohringer",
+   "stake": 2.0,
+   "value": 340,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 2",
+   "person": "Juan Carlos I",
+   "stake": 3.0,
+   "value": 435,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 2",
+   "person": "Line Renaud",
+   "stake": 1.0,
+   "value": 33.33333333,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 2",
+   "person": "Philippe Bouvard",
+   "stake": 1.0,
+   "value": 35,
+   "gain": 35
+  },
+  {
+   "player": "Joueur 2",
+   "person": "Édith Cresson",
+   "stake": 2.0,
+   "value": 260,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 2",
+   "person": "Bernadette Chirac",
+   "stake": 1.0,
+   "value": 41.66666667,
+   "gain": 41.66666667
+  },
+  {
+   "player": "Joueur 2",
+   "person": "Lula",
+   "stake": 1.0,
+   "value": 185,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 2",
+   "person": "Brigitte Fontaine",
+   "stake": 1.0,
+   "value": 155,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 2",
+   "person": "Costa-Gavras",
+   "stake": 1.0,
+   "value": 125,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 2",
+   "person": "Reina Sofía",
+   "stake": 3.0,
+   "value": 450,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 2",
+   "person": "Édouard Balladur",
+   "stake": 2.0,
+   "value": 210,
+   "gain": 210
+  },
+  {
+   "player": "Joueur 2",
+   "person": "Clint Eastwood",
+   "stake": 1.0,
+   "value": 36.66666667,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 2",
+   "person": "Donald Trump",
+   "stake": 1.0,
+   "value": 95,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 3",
+   "person": "Eddy Mitchell",
+   "stake": 1.0,
+   "value": 170,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 3",
+   "person": "Bernadette Chirac",
+   "stake": 1.0,
+   "value": 41.66666667,
+   "gain": 41.66666667
+  },
+  {
+   "player": "Joueur 3",
+   "person": "Philippe Bouvard",
+   "stake": 2.0,
+   "value": 70,
+   "gain": 70
+  },
+  {
+   "player": "Joueur 3",
+   "person": "Line Renaud",
+   "stake": 1.0,
+   "value": 33.33333333,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 3",
+   "person": "Hugues Aufray",
+   "stake": 2.0,
+   "value": 210,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 3",
+   "person": "Clint Eastwood",
+   "stake": 2.0,
+   "value": 73.33333333,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 3",
+   "person": "Edgar Morin",
+   "stake": 3.0,
+   "value": 195,
+   "gain": 195
+  },
+  {
+   "player": "Joueur 3",
+   "person": "Aldo Maccione",
+   "stake": 2.0,
+   "value": 270,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 3",
+   "person": "Anthony Hopkins",
+   "stake": 2.0,
+   "value": 290,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 3",
+   "person": "Roman Polanski",
+   "stake": 1.0,
+   "value": 125,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 3",
+   "person": "Jean Becker",
+   "stake": 1.0,
+   "value": 125,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 3",
+   "person": "Pierre Joxe",
+   "stake": 1.0,
+   "value": 130,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 3",
+   "person": "Arlette Didier",
+   "stake": 1.0,
+   "value": 125,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 4",
+   "person": "Charles Biétry",
+   "stake": 3.0,
+   "value": 262.5,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 4",
+   "person": "Isabelle Balkany",
+   "stake": 1.0,
+   "value": 195,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 4",
+   "person": "Marthe Villalonga",
+   "stake": 1.0,
+   "value": 120,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 4",
+   "person": "Morgan Freeman",
+   "stake": 1.0,
+   "value": 145,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 4",
+   "person": "Jean-Pierre Castaldi",
+   "stake": 1.0,
+   "value": 180,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 4",
+   "person": "Nadine De Rothschild",
+   "stake": 1.0,
+   "value": 120,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 4",
+   "person": "Yoko Ono",
+   "stake": 2.0,
+   "value": 125,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 4",
+   "person": "Jack Nicholson",
+   "stake": 1.0,
+   "value": 145,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 4",
+   "person": "Selena Gomez",
+   "stake": 2.0,
+   "value": 840,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 4",
+   "person": "Dominique Farrugia",
+   "stake": 2.0,
+   "value": 540,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 4",
+   "person": "Bruce Willis",
+   "stake": 2.0,
+   "value": 470,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 4",
+   "person": "Florent Pagny",
+   "stake": 1.0,
+   "value": 265,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 4",
+   "person": "Sophia Loren",
+   "stake": 2.0,
+   "value": 260,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 5",
+   "person": "Philippe Bouvard",
+   "stake": 3.0,
+   "value": 105,
+   "gain": 105
+  },
+  {
+   "player": "Joueur 5",
+   "person": "Barry Manilow",
+   "stake": 2.0,
+   "value": 350,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 5",
+   "person": "Dick Van Dyke",
+   "stake": 3.0,
+   "value": 127.5,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 5",
+   "person": "Clint Eastwood",
+   "stake": 2.0,
+   "value": 73.33333333,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 5",
+   "person": "Bernadette Chirac",
+   "stake": 2.0,
+   "value": 83.33333333,
+   "gain": 83.33333333
+  },
+  {
+   "player": "Joueur 5",
+   "person": "Line Renaud",
+   "stake": 1.0,
+   "value": 33.33333333,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 5",
+   "person": "Renaud",
+   "stake": 1.0,
+   "value": 220,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 5",
+   "person": "Joe Biden",
+   "stake": 1.0,
+   "value": 170,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 5",
+   "person": "Donald Trump",
+   "stake": 1.0,
+   "value": 95,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 5",
+   "person": "Phil Collins",
+   "stake": 1.0,
+   "value": 215,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 5",
+   "person": "Yoko Ono",
+   "stake": 1.0,
+   "value": 62.5,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 5",
+   "person": "Nana Mouskouri",
+   "stake": 1.0,
+   "value": 130,
+   "gain": 0
+  },
+  {
+   "player": "Joueur 5",
+   "person": "Arnaud Denis",
+   "stake": 1.0,
+   "value": 187.5,
+   "gain": 187.5
+  }
+ ],
+ "expected": [
+  {
+   "player": "Joueur 1",
+   "gains": 977.5,
+   "stake": 20,
+   "available": 0,
+   "betCount": 11,
+   "avgStake": 1.818181818,
+   "necroScores": 443,
+   "avgNecroScore": 40.27272727
+  },
+  {
+   "player": "Joueur 2",
+   "gains": 286.6666667,
+   "stake": 20,
+   "available": 0,
+   "betCount": 13,
+   "avgStake": 1.538461538,
+   "necroScores": 359,
+   "avgNecroScore": 27.61538462
+  },
+  {
+   "player": "Joueur 3",
+   "gains": 306.6666667,
+   "stake": 20,
+   "available": 0,
+   "betCount": 13,
+   "avgStake": 1.538461538,
+   "necroScores": 313,
+   "avgNecroScore": 24.07692308
+  },
+  {
+   "player": "Joueur 4",
+   "gains": 0,
+   "stake": 20,
+   "available": 0,
+   "betCount": 13,
+   "avgStake": 1.538461538,
+   "necroScores": 543,
+   "avgNecroScore": 41.76923077
+  },
+  {
+   "player": "Joueur 5",
+   "gains": 375.8333333,
+   "stake": 20,
+   "available": 0,
+   "betCount": 13,
+   "avgStake": 1.538461538,
+   "necroScores": 425,
+   "avgNecroScore": 32.69230769
+  }
+ ]
+}

@@ -53,3 +53,18 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
 - Le moteur de calcul est isolé dans des fonctions pures, testées avec les chiffres de
   l'Excel 2026.
 - Développement dans le devcontainer (`.devcontainer/`).
+
+## Code
+
+- `src/engine/` : moteur de calcul pur, sans I/O (âges, NecroScore, cotes, gains,
+  statistiques, phases, règles de modification). Tout le reste doit passer par lui.
+- `test/fixtures/excel-2026.json` : données de l'Excel 2026, joueurs anonymisés
+  (« Joueur 1 » à « Joueur 5 »). Ne jamais y mettre les vrais prénoms des joueurs.
+- Commandes : `npm test`, `npm run typecheck`.
+
+## Particularités connues de l'Excel (non reproduites)
+
+- Une People sans pari y a une cote égale au nombre de joueurs (COUNTA d'un FILTER vide
+  vaut 1) ; l'app utilise 0. Sans effet sur les gains.
+- Le total des NecroScores d'un joueur y inclut les lignes décochées ; l'app ne compte
+  que les paris réels.

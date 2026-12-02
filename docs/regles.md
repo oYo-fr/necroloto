@@ -9,7 +9,7 @@ Une partie est rattachée à une conversation de groupe Telegram et dure une ann
 | Période | Ce qui est permis |
 |---|---|
 | 1er → 15 janvier (lancement) | Tout joueur peut ajouter et modifier des People, et poser, modifier ou retirer ses paris. |
-| 15 janvier (date de référence) | Les paris et les cotes sont figés. Les âges sont calculés à cette date. |
+| 15 janvier (date de référence) | Dernier jour de la phase de lancement. Les âges sont calculés à cette date. Les paris et les cotes sont figés à minuit (heure de Paris). |
 | 15 janvier → 31 décembre | Les décès sont enregistrés et les gains s'accumulent. |
 
 Les paris sont visibles par tous les joueurs, y compris pendant la phase de lancement.
@@ -45,7 +45,8 @@ Un pari associe un joueur, une People et une mise. Un joueur ne peut pas parier 
 la même People : pour miser davantage, il augmente la mise de son pari existant.
 
 - **Valeur** = mise × NecroScore × cote.
-- **Gain** = la valeur si la People est décédée, sinon 0.
+- **Gain** = la valeur si la People est décédée pendant l'année de la partie, sinon 0.
+  Une People déjà décédée avant le 1er janvier ne peut pas être ajoutée.
 - La somme des mises d'un joueur ne peut pas dépasser le budget.
 
 ## Statistiques par joueur
