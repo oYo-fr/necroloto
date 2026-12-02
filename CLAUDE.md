@@ -81,7 +81,7 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   `@cloudflare/vitest-pool-workers` ne supporte pas encore vitest 5.
 - Déploiement : [docs/deploiement.md](docs/deploiement.md). Worker en ligne sur
   `https://necroloto.yoann-diguet.workers.dev`, bot `@necrolobot`, Mini App
-  `https://t.me/necrolobot/app` (nom court `app`).
+  `https://t.me/necrolobot/necrolobot` (nom court `necrolobot`).
 - Le conteneur définit `TELEGRAM_*` et `CLOUDFLARE_*` vides : pour wrangler, charger `.env`
   avec `set -a && . ./.env && set +a` (`node --env-file` ne remplace pas une variable déjà
   définie).

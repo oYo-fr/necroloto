@@ -22,7 +22,7 @@ migrations_dir = "migrations"
 TIME_ZONE = "Europe/Paris"
 # Bot username (without @) and Mini App short name, as set up with @BotFather.
 BOT_USERNAME = "necrolobot"
-MINI_APP_NAME = "app"
+MINI_APP_NAME = "necrolobot"
 
 # Secrets, set with `wrangler secret put` (and in .dev.vars for `wrangler dev`):
 # TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET
