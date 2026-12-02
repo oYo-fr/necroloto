@@ -52,7 +52,8 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   français.
 - Le moteur de calcul est isolé dans des fonctions pures, testées avec les chiffres de
   l'Excel 2026.
-- Développement dans le devcontainer (`.devcontainer/`).
+- Développement dans le devcontainer (`.devcontainer/`). Il monte `~/.claude` et
+  `~/.claude.json` de l'hôte pour garder la connexion Claude Code.
 
 ## Code
 
