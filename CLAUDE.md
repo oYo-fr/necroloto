@@ -86,6 +86,7 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   et le SQL générés vont dans `data/private/` (vrais prénoms, gitignoré).
 - Wikimedia renvoie des 429 aux rafales de requêtes : toujours grouper (50 titres ou ids par
   appel, `lookupWikipediaMany`). Le cron complète les ids Wikidata manquants depuis les liens.
+  Le User-Agent donne l'URL du repo comme contact (accord du propriétaire, 2 décembre 2026).
 - Déploiement : [docs/deploiement.md](docs/deploiement.md). Worker en ligne sur
   `https://necroloto.yoann-diguet.workers.dev`, bot `@necrolobot`, Mini App
   `https://t.me/necrolobot/necrolobot` (nom court `necrolobot`).

@@ -1,7 +1,10 @@
 import type { IsoDate } from "../engine/index.js";
 
-/** Generic client name: Wikimedia asks for a User-Agent, without personal details here. */
-const USER_AGENT = "necroloto-worker/0.1";
+/**
+ * Wikimedia asks bots for a User-Agent with a way to contact them, and throttles anonymous
+ * ones sooner. The project owner agreed to give the public repository as contact.
+ */
+const USER_AGENT = "Necroloto/0.1 (https://github.com/oYo-fr/necroloto; Telegram bot)";
 
 export type Fetch = typeof fetch;
 
