@@ -6,7 +6,7 @@ import { fmtDate, fmtOdds, fmtPoints } from "./format";
 import { available, StakeStepper } from "./stake";
 import { Avatar } from "./avatar";
 import { Codicon } from "./codicon";
-import { openLink } from "./telegram";
+import { PersonDialog } from "./person-dialog";
 
 type Sort = "name" | "score" | "bets";
 /** Only the People alive, or only the dead; null for all. */
@@ -104,6 +104,7 @@ export function PeopleTab({ state, actions }: { state: GameResponse; actions: Ac
 
 function PersonCard({ person, state, actions }: { person: PersonView; state: GameResponse; actions: Actions }) {
   const [mode, setMode] = useState<"view" | "edit">("view");
+  const [showing, setShowing] = useState(false);
   const { open } = state.game;
   const dead = !!person.deathDate;
   const bets = state.bets.filter((b) => b.personId === person.id).sort((a, b) => b.stake - a.stake);
@@ -114,13 +115,10 @@ function PersonCard({ person, state, actions }: { person: PersonView; state: Gam
       <div class="person-body">
       <div class="card-head">
         <h2>
-          {person.wikiUrl ? (
-            <a href={person.wikiUrl} onClick={(e) => (e.preventDefault(), openLink(person.wikiUrl!))}>
-              {person.name}
-            </a>
-          ) : (
-            person.name
-          )}
+          {/* The People's card, like a death announcement; Wikipedia is linked from there. */}
+          <button class="name-link" onClick={() => setShowing(true)}>
+            {person.name}
+          </button>
         </h2>
         {open && !dead && <StakeStepper state={state} personId={person.id} actions={actions} />}
       </div>
@@ -149,6 +147,7 @@ function PersonCard({ person, state, actions }: { person: PersonView; state: Gam
         </div>
       )}
       </div>
+      {showing && <PersonDialog person={person} state={state} onClose={() => setShowing(false)} />}
       {mode === "edit" && (
         <PersonEditor
           initial={person}

@@ -19,7 +19,7 @@ interface Zoom {
  * Round photo with a candle on it. A tap grows it to full screen from where it is, as a
  * circle opening; another tap shrinks it back into the avatar.
  */
-export function Portrait(props: { src: string; alt: string; onError(): void }) {
+export function Portrait(props: { src: string; alt: string; onError(): void; candle?: boolean }) {
   const img = useRef<HTMLImageElement>(null);
   const [zoom, setZoom] = useState<Zoom | null>(null);
 
@@ -63,9 +63,11 @@ export function Portrait(props: { src: string; alt: string; onError(): void }) {
       <button class="portrait-photo" aria-label={`Agrandir la photo de ${props.alt}`} onClick={open}>
         <img ref={img} src={props.src} alt={props.alt} onError={props.onError} />
       </button>
+      {props.candle !== false && (
       <span class="portrait-candle" aria-hidden="true">
         🕯️
       </span>
+      )}
       {zoom && (
         <div class={small ? "zoom" : "zoom big"} onClick={close}>
           <img
