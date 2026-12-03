@@ -76,12 +76,14 @@ input {
   background: var(--accent);
   color: var(--accent-text);
 }
-/* The ranking and People tabs show an emoji only. */
-.tab-ranking,
-.tab-people {
-  flex: 0 0 52px;
+/* The tabs show an emoji only; each page has its title. */
+.tab {
+  flex: 0 0 56px;
   font-size: 18px;
   line-height: 1.1;
+}
+.tabs .year-picker {
+  margin-left: auto;
 }
 .tabs .year-button {
   padding: 6px 10px 6px 14px;
@@ -1120,4 +1122,9 @@ button:disabled {
   width: 100%;
   height: 100%;
   font-size: 34px;
+}
+
+.page-title {
+  margin: 4px 0 10px;
+  font-size: 20px;
 }

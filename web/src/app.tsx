@@ -37,12 +37,13 @@ function OtherYearText(props: { year: number; currentYear: number }) {
   return <>Partie {year} en préparation : ajoutez des People et pariez jusqu'au 15 janvier {year} inclus.</>;
 }
 
-/** The tabs, left to right: id, what the tab shows, and its name for screen readers. */
+/** The tabs, left to right: id, the tab's emoji, and the title of its page. */
 const TABS: [Tab, string, string][] = [
   ["ranking", "🏆", "Classement"],
-  ["bets", "Mes paris", "Mes paris"],
-  ["people", "🌟", "People"],
+  ["bets", "🎯", "Mes paris"],
+  ["people", "🌟", "Les peoples"],
 ];
+const title = (id: Tab) => TABS.find(([t]) => t === id)![2];
 
 export function App() {
   const [games, setGames] = useState<GamesResponse | null>(null);
@@ -180,9 +181,18 @@ export function App() {
         <>
           <main>
             <Pages index={tabIndex} offset={pager.offset} viewport={pager.viewport}>
-              <RankingTab state={state} actions={actions} />
-              <MyBetsTab state={state} actions={actions} onBrowse={() => showTab("people")} />
-              <PeopleTab state={state} actions={actions} />
+              <>
+                <h2 class="page-title">{title("ranking")}</h2>
+                <RankingTab state={state} actions={actions} />
+              </>
+              <>
+                <h2 class="page-title">{title("bets")}</h2>
+                <MyBetsTab state={state} actions={actions} onBrowse={() => showTab("people")} />
+              </>
+              <>
+                <h2 class="page-title">{title("people")}</h2>
+                <PeopleTab state={state} actions={actions} />
+              </>
             </Pages>
           </main>
           <footer class="footer">Âges et NecroScores au {fmtDate(state.game.refDate)}.</footer>
