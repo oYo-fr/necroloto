@@ -913,8 +913,10 @@ main.slide-right {
 .app {
   overflow-x: clip; /* the sliding tab must not widen the page; clip keeps the tabs sticky */
 }
-.toast.info {
-  background: var(--section);
-  color: var(--text);
-  border: 1px solid var(--accent);
+.settings-result {
+  margin: 12px 0 0;
+  font-weight: 600;
+}
+.popup button.link.close {
+  margin-top: 12px;
 }

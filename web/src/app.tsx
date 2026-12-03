@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { GameResponse, GamesResponse } from "../../src/shared/api";
 import { api, errorMessage, gameApi, type GameApi } from "./api";
 import { AnnounceDeathButton } from "./announce-death";
+import { SettingsDialog } from "./settings";
 import { YearPicker } from "./year-picker";
 import { DeathPopup, deathSteps, type DeathStep } from "./death-popups";
 import { fmtDate } from "./format";
@@ -40,8 +41,6 @@ export function App() {
   const [state, setState] = useState<GameResponse | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** Short information at the bottom of the screen (not an error). */
-  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("people");
   /** Side the shown tab slides in from, after a tab change. */
@@ -83,38 +82,14 @@ export function App() {
     if (step?.kind === "common") game?.markDeathsSeen([step.news.id]).catch(() => {});
   }
 
-  // The « Paramètres » entry of Telegram's ⋮ menu runs the death check now, then reloads.
-  const checkNow = useRef<() => void>(() => {});
-  checkNow.current = async () => {
-    if (!game) return;
-    setNotice("Vérification en cours…");
-    try {
-      const { ran, deaths } = await api.check();
-      setState(await game.load());
-      setNotice(
-        !ran
-          ? "Vérification déjà faite il y a moins d'une minute."
-          : deaths === 0
-            ? "Vérification faite : aucun nouveau décès."
-            : `Vérification faite : ${deaths} décès annoncé${deaths > 1 ? "s" : ""}.`,
-      );
-    } catch (err) {
-      setNotice(null);
-      setError(errorMessage(err));
-    }
-  };
+  // The « Paramètres » entry of Telegram's ⋮ menu opens the settings window.
+  const [settings, setSettings] = useState(false);
   useEffect(() => {
-    const handler = () => checkNow.current();
+    const open = () => setSettings(true);
     tg?.SettingsButton?.show();
-    tg?.onEvent?.("settingsButtonClicked", handler);
-    return () => tg?.offEvent?.("settingsButtonClicked", handler);
+    tg?.onEvent?.("settingsButtonClicked", open);
+    return () => tg?.offEvent?.("settingsButtonClicked", open);
   }, []);
-
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), 3500);
-    return () => clearTimeout(timer);
-  }, [notice]);
 
   useEffect(() => {
     if (!error) return;
@@ -214,10 +189,8 @@ export function App() {
           onClose={closePopup}
         />
       )}
-      {notice && !error && (
-        <div class="toast info" role="status" onClick={() => setNotice(null)}>
-          {notice}
-        </div>
+      {settings && game && (
+        <SettingsDialog onChecked={async () => setState(await game.load())} onClose={() => setSettings(false)} />
       )}
       {error && (
         <div class="toast" role="alert" onClick={() => setError(null)}>
