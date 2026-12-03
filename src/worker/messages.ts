@@ -52,12 +52,12 @@ export function yearsText(years: number[]): string {
 /**
  * Announces a death to the group: who won, who had the person a year too early or too
  * late, or that nobody had them. The first line is what Android shows in the notification.
+ * Its button opens the death's window in the Mini App, which links to Wikipedia.
  */
 export function deathNewsText(news: DeathNews): string {
   const age = news.age === null ? "" : `, à ${news.age} ans au 15 janvier`;
   const lines = [`💀 Décès de <b>${html(news.name)}</b> le ${formatDate(news.deathDate)}${age}.`];
   if (news.wikiIntro) lines.push(`<i>${html(news.wikiIntro)}</i>`);
-  if (news.wikiUrl) lines.push(`<a href="${html(news.wikiUrl).replace(/"/g, "&quot;")}">Wikipédia ↗</a>`);
 
   if (news.winners.length > 0) {
     lines.push("", "Félicitations ! Un petit nouveau dans votre cimetière...");

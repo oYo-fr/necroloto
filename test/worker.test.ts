@@ -190,14 +190,14 @@ describe("worker", () => {
     sent = [];
   });
 
-  async function call(userId: number, method: string, path: string, body?: unknown) {
+  async function call(userId: number, method: string, path: string, body?: unknown, startParam?: string) {
     const name = `Joueur ${userId}`;
     const res = await app.request(
       `/api${path}`,
       {
         method,
         headers: {
-          Authorization: `tma ${initDataFor(userId, name, now.getTime())}`,
+          Authorization: `tma ${initDataFor(userId, name, now.getTime(), startParam)}`,
           "Content-Type": "application/json",
         },
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -314,7 +314,6 @@ describe("worker", () => {
       [
         "💀 Décès de <b>Doyenne</b> le 4 janvier 2027, à 96 ans au 15 janvier.",
         "<i>Intro de Doyenne.</i>",
-        '<a href="https://fr.wikipedia.org/wiki/Doyenne">Wikipédia ↗</a>',
         "",
         "Félicitations ! Un petit nouveau dans votre cimetière...",
         "• Joueur 1 : +2 👼",
@@ -323,6 +322,15 @@ describe("worker", () => {
     );
     const { json } = await call(1, "GET", "/games/2027");
     expect(json.people[0]!.deathDate).toBe("2027-01-04");
+    // The button opens the Mini App on this announcement, which any member can read.
+    const newsId = json.me.unseenDeaths[0]!.id;
+    expect(sent[0]!.button).toEqual({
+      text: "🕯️ Voir dans le Nécroloto",
+      url: `https://t.me/test_bot/app?startapp=${CHAT_ID}_${newsId}`,
+    });
+    const opened = await call(1, "GET", `/deaths/${newsId}`, undefined, `${CHAT_ID}_${newsId}`);
+    expect(opened.json).toMatchObject({ id: newsId, name: "Doyenne", myRank: { rank: 1 } });
+    expect((await call(2, "GET", "/deaths/999")).json.error).toBe("not_found");
   });
 
   it("tells who had the person a year too late or too early, and removes them from later games", async () => {
@@ -504,7 +512,6 @@ describe("worker", () => {
       [
         "💀 Décès de <b>Hors Liste</b> le 30 avril 2027, à 86 ans au 15 janvier.",
         "<i>Intro de Hors_liste.</i>",
-        '<a href="https://fr.wikipedia.org/wiki/Hors_liste">Wikipédia ↗</a>',
         "",
         "Personne ne l'avait celui-ci.",
         "",

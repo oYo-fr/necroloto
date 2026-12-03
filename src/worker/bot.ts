@@ -15,9 +15,10 @@ const HELP = [
   "/aide — cette aide",
 ].join("\n");
 
-/** Link that opens the Mini App on this group's game. */
-export function miniAppUrl(env: Env, chatId: number): string {
-  return `https://t.me/${env.BOT_USERNAME}/${env.MINI_APP_NAME}?startapp=${chatId}`;
+/** Link that opens the Mini App on this group's game, and on an announced death if given. */
+export function miniAppUrl(env: Env, chatId: number, newsId?: number): string {
+  const start = newsId === undefined ? `${chatId}` : `${chatId}_${newsId}`;
+  return `https://t.me/${env.BOT_USERNAME}/${env.MINI_APP_NAME}?startapp=${start}`;
 }
 
 const isGroup = (ctx: Context) => ctx.chat?.type === "group" || ctx.chat?.type === "supergroup";

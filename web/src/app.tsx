@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { GameResponse, GamesResponse, RetroView } from "../../src/shared/api";
-import { api, errorMessage, gameApi, type GameApi } from "./api";
+import { api, errorMessage, gameApi, linkedNewsId, type GameApi } from "./api";
 import { AnnounceDeathButton } from "./announce-death";
 import { ChartsTab } from "./charts";
 import { Pages, usePager } from "./pager";
@@ -81,6 +81,17 @@ export function App() {
     if (fresh.length === 0) return;
     fresh.forEach((n) => queued.current.add(n.id));
     setPopups((queue) => [...queue, ...deathSteps(fresh, state.me.id)]);
+  }, [state]);
+
+  // Opened from the button of a death announcement: show that death first, even if seen.
+  const linkAsked = useRef(false);
+  useEffect(() => {
+    const id = linkedNewsId();
+    if (!state || linkAsked.current || id === null) return;
+    linkAsked.current = true;
+    if (queued.current.has(id)) return;
+    queued.current.add(id);
+    api.deathNews(id).then((news) => setPopups((queue) => [...deathSteps([news], state.me.id), ...queue]), () => {});
   }, [state]);
 
   function closePopup() {

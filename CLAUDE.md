@@ -44,7 +44,9 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   `GET /api/preview` ; photo remplaçable par une URL donnée à la main ; hors liste seulement pour
   un décès des 60 derniers jours). Un décès = une annonce par groupe (`death_news`), couvrant toutes ses parties :
   gagnants (année du décès), « avant l'heure » (partie suivante : retiré, mises rendues),
-  « après l'heure » (parties précédentes). Le texte du message est dans `deathNewsText`.
+  « après l'heure » (parties précédentes). Le texte du message est dans `deathNewsText` ; pas de
+  lien Wikipédia, mais un bouton « 🕯️ Voir dans le Nécroloto » (`startapp=<chat_id>_<id annonce>`,
+  `GET /api/deaths/:id`) qui ouvre la Mini App sur la fenêtre du défunt, même déjà vue.
 - Mini App : à l'ouverture, pour chaque annonce non vue (30 derniers jours), une fenêtre
   personnelle (victoire, avec verrouillage du pari pendant le lancement ; moquerie « trop tard »
   ou « trop tôt ») puis la fenêtre commune, défilable sous la date du décès. Photo de l'article

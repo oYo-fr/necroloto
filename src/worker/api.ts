@@ -90,8 +90,10 @@ export function createApi(deps: Deps) {
     const now = deps.now();
     const init = await verifyInitData(header.slice(4), c.env.TELEGRAM_BOT_TOKEN, now.getTime());
     if (!init) return fail(c, "unauthorized", 401);
-    if (!init.startParam || !/^-\d{1,15}$/.test(init.startParam)) return fail(c, "no_game", 400);
-    const chatId = Number(init.startParam);
+    // `<chat_id>`, or `<chat_id>_<announcement id>` from the button of a death announcement.
+    const start = /^(-\d{1,15})(?:_\d{1,10})?$/.exec(init.startParam ?? "");
+    if (!start) return fail(c, "no_game", 400);
+    const chatId = Number(start[1]);
 
     const userId = init.user.id;
     const cached = await db.memberCheckedSince(c.env.DB, chatId, userId, now.getTime() - MEMBER_CACHE_MS);
@@ -140,6 +142,14 @@ export function createApi(deps: Deps) {
       console.error("Wikipedia search failed", err);
       return fail(c, "wiki_not_found", 404);
     }
+  });
+
+  /** One announcement of the group, opened from the button of the bot's message. */
+  api.get("/deaths/:id", async (c) => {
+    const id = Number(c.req.param("id"));
+    const row = Number.isInteger(id) ? await db.findDeathNewsById(c.env.DB, c.var.chatId, id) : null;
+    if (!row) return fail(c, "not_found", 404);
+    return c.json(await newsFor(c, row));
   });
 
   /** What the candle button shows of a person before announcing their death. */
@@ -217,10 +227,7 @@ export function createApi(deps: Deps) {
     ]);
     const state = buildGameState(g, people, bets, players, c.var.today);
     const unseenDeaths: DeathNews[] = [];
-    for (const row of news) {
-      const won = (JSON.parse(row.winners_json) as { playerId: number }[]).some((w) => w.playerId === c.var.user.id);
-      unseenDeaths.push(toDeathNews(row, won && row.game_id !== null ? await rankIn(c, row.game_id) : null));
-    }
+    for (const row of news) unseenDeaths.push(await newsFor(c, row));
     const checked = await db.lastRun(c.env.DB, "deaths-checked");
     return {
       ...state,
@@ -236,6 +243,12 @@ export function createApi(deps: Deps) {
     const last = await db.findGame(c.env.DB, c.var.chatId, year);
     if (!last || !(await db.isPlayer(c.env.DB, last.id, c.var.user.id))) return null;
     return (await db.hasSeenRetro(c.env.DB, last.id, c.var.user.id)) ? null : last.year;
+  }
+
+  /** An announcement as the caller sees it: with their place in the ranking if they won. */
+  async function newsFor(c: Context<AppEnv>, row: db.DeathNewsRow): Promise<DeathNews> {
+    const won = (JSON.parse(row.winners_json) as { playerId: number }[]).some((w) => w.playerId === c.var.user.id);
+    return toDeathNews(row, won && row.game_id !== null ? await rankIn(c, row.game_id) : null);
   }
 
   /** The caller's place in a game's ranking (ties share a place). */

@@ -1,6 +1,7 @@
 import { ageAt, deathOutcome, isOpen, type IsoDate } from "../engine/index.js";
 import type { DeathNews, NewsPlayer } from "../shared/api.js";
 import { announce } from "./announce.js";
+import { miniAppUrl } from "./bot.js";
 import * as db from "./db.js";
 import type { Deps } from "./deps.js";
 import type { Env } from "./env.js";
@@ -101,7 +102,8 @@ export async function recordDeath(
     announced_by_name: announcedBy,
     recorded_at: deps.now().getTime(),
   });
-  await announce(env, deps, chatId, deathNewsText(toDeathNews(news, null))).catch((err) =>
+  const button = { text: "🕯️ Voir dans le Nécroloto", url: miniAppUrl(env, chatId, news.id) };
+  await announce(env, deps, chatId, deathNewsText(toDeathNews(news, null)), button).catch((err) =>
     console.error(`Could not announce the death of ${facts.name} in chat ${chatId}`, err),
   );
   return news;

@@ -1,5 +1,6 @@
 import type {
   ApiErrorCode,
+  DeathNews,
   DeathPreview,
   GameResponse,
   GamesResponse,
@@ -45,7 +46,15 @@ export const api = {
   /** Wikipedia articles for a name, or the article of a link. */
   search: (q: string) => request<{ results: WikiCandidate[] }>("GET", `/search?q=${encodeURIComponent(q)}`),
   preview: (url: string) => request<DeathPreview>("GET", `/preview?url=${encodeURIComponent(url)}`),
+  deathNews: (id: number) => request<DeathNews>("GET", `/deaths/${id}`),
 };
+
+/** The announcement whose button opened the Mini App (`startapp=<chat_id>_<id>`), if any. */
+export function linkedNewsId(): number | null {
+  const start = new URLSearchParams(tg?.initData ?? "").get("start_param") ?? "";
+  const match = /_(\d+)$/.exec(start);
+  return match ? Number(match[1]) : null;
+}
 
 /** Calls about one game, the year shown in the Mini App. */
 export function gameApi(year: number) {

@@ -397,6 +397,10 @@ export function findDeathNews(db: D1Database, chatId: number, wikidataId: string
     .first<DeathNewsRow>();
 }
 
+export function findDeathNewsById(db: D1Database, chatId: number, id: number) {
+  return db.prepare("SELECT * FROM death_news WHERE chat_id = ?1 AND id = ?2").bind(chatId, id).first<DeathNewsRow>();
+}
+
 export async function insertDeathNews(db: D1Database, row: Omit<DeathNewsRow, "id">): Promise<DeathNewsRow> {
   const inserted = await db
     .prepare(

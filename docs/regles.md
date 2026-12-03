@@ -77,7 +77,8 @@ Dans les deux cas, le décès est traité une seule fois pour le groupe, dans to
 
 Le bot l'annonce dans le groupe (dans le sujet choisi avec `/ici` pour un groupe à sujets,
 sinon dans « General ») : premier paragraphe de Wikipédia, gagnants, joueurs qui l'avaient
-une année trop tôt ou trop tard, ou « Personne ne l'avait celui-ci. ». Chaque membre le voit
+une année trop tôt ou trop tard, ou « Personne ne l'avait celui-ci. », avec un bouton qui ouvre
+la fenêtre du défunt dans la Mini App (et de là, Wikipédia). Chaque membre le voit
 ensuite une fois en ouvrant la Mini App : d'abord une fenêtre personnelle s'il a gagné (ou s'il
 l'avait l'année d'avant ou d'après), puis le résumé commun.
 
