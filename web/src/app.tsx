@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { GameResponse, GamesResponse, RetroView } from "../../src/shared/api";
 import { api, errorMessage, gameApi, type GameApi } from "./api";
 import { AnnounceDeathButton } from "./announce-death";
+import { ChartsTab } from "./charts";
 import { Pages, usePager } from "./pager";
 import { RetroSequence } from "./retro";
 import { SettingsDialog } from "./settings";
@@ -13,7 +14,7 @@ import { PeopleTab } from "./people";
 import { RankingTab } from "./ranking";
 import { haptic, tg } from "./telegram";
 
-export type Tab = "people" | "bets" | "ranking";
+export type Tab = "people" | "bets" | "ranking" | "charts";
 
 /** API calls for the year shown, plus a runner that applies the new state or shows the error. */
 export interface Actions {
@@ -40,6 +41,7 @@ function OtherYearText(props: { year: number; currentYear: number }) {
 /** The tabs, left to right: id, the tab's emoji, and the title of its page. */
 const TABS: [Tab, string, string][] = [
   ["ranking", "🏆", "Classement"],
+  ["charts", "📊", "Graphiques"],
   ["bets", "🎯", "Mes paris"],
   ["people", "🌟", "Les peoples"],
 ];
@@ -184,6 +186,10 @@ export function App() {
               <>
                 <h2 class="page-title">{title("ranking")}</h2>
                 <RankingTab state={state} actions={actions} />
+              </>
+              <>
+                <h2 class="page-title">{title("charts")}</h2>
+                <ChartsTab state={state} />
               </>
               <>
                 <h2 class="page-title">{title("bets")}</h2>

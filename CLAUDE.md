@@ -27,7 +27,8 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   y dépassent 20 💀 et peuvent être décimales (4,5).
 - Parties 2021, 2022 et 2023 importées de la même façon : on ne pouvait mettre qu'un jeton par People, compté
   comme 2 💀 par pari (10 paris par joueur).
-- Interface : Mini App Telegram avec onglets en emoji (🏆 Classement, 🎯 Mes paris, 🌟 Les peoples,
+- Interface : Mini App Telegram avec onglets en emoji (🏆 Classement, 📊 Graphiques, 🎯 Mes paris,
+  🌟 Les peoples ;
   titre en haut de chaque page ; pas de titre d'app,
   Telegram l'affiche ; le sélecteur d'année est sur la ligne des onglets),
   plus des commandes de bot dans le groupe.
@@ -59,6 +60,9 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
 - Mise à jour forcée : chaque build a une version (date du build, `__APP_VERSION__`) publiée dans
   `/version.json` ; la Mini App la vérifie au démarrage, au retour au premier plan et toutes les
   heures, et recharge la page si elle a changé (`web/src/version.ts`).
+- Graphiques : ceux de l'Excel, une mesure par graphique (barres horizontales par joueur, dans
+  l'ordre du classement) ; les graphiques barres + courbe de l'Excel sont séparés (pas de double
+  axe).
 - Monnaies du jeu : les mises en « 💀 » (ex. « 20 💀 »), les gains en « 👼 » ; plus de « points ».
 - 1er décembre à minuit (Paris) : « Les paris sont ouverts ! 💀 / À votre avis, qui partira en
   [année suivante] ? ».
