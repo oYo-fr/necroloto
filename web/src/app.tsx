@@ -51,7 +51,7 @@ export function App() {
   const [fatal, setFatal] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<Tab>("people");
+  const [tab, setTab] = useState<Tab>("ranking");
   const game = useMemo(() => (year === null ? null : gameApi(year)), [year]);
   const [popups, setPopups] = useState<DeathStep[]>([]);
   /** Announcements already queued, so a state refresh does not queue them again. */
