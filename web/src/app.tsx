@@ -154,7 +154,7 @@ export function App() {
     <div class="app" {...pager.handlers}>
       <header class="header">
         <div class="title-row">
-          <h1>Nécroloto</h1>
+          <h1>🕊️ Nécroloto</h1>
           <YearPicker years={games.years} year={year!} currentYear={games.currentYear} onChange={setYear} />
         </div>
         {state && state.game.year !== games.currentYear && (
