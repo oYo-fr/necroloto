@@ -1416,3 +1416,29 @@ button:disabled {
 .stat-button:active {
   opacity: 0.7;
 }
+/* The sort drop-down, styled like the chips. */
+.sort-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.sort-select select {
+  appearance: none;
+  padding: 6px 30px 6px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--section);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+.sort-select select:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.sort-select .chevron {
+  position: absolute;
+  right: 13px;
+  pointer-events: none;
+}

@@ -8,7 +8,14 @@ import { Avatar } from "./avatar";
 import { Codicon } from "./codicon";
 import { PersonDialog } from "./person-dialog";
 
-type Sort = "name" | "score" | "bets";
+type Sort = "death" | "name" | "score" | "bets";
+
+const SORTS: [Sort, string][] = [
+  ["death", "Décès récents"],
+  ["name", "Nom"],
+  ["score", "NecroScore"],
+  ["bets", "Paris"],
+];
 /** Only the People alive, or only the dead; null for all. */
 export type Filter = "alive" | "dead" | null;
 
@@ -27,7 +34,7 @@ export function PeopleTab(props: {
   const { state, actions, filter } = props;
   const setFilter = props.onFilter;
   const [adding, setAdding] = useState(false);
-  const [sort, setSort] = useState<Sort>("name");
+  const [sort, setSort] = useState<Sort>("death");
   const open = state.game.open;
 
   // Pressing the active filter shows everybody again; the other one replaces it.
@@ -35,12 +42,16 @@ export function PeopleTab(props: {
   // Dead: died during this game's year, as counted in the ranking (in a past game, someone
   // who died later was still alive then).
   const shown = state.people.filter((p) => filter === null || (filter === "dead") === p.deadInGame);
+  const byName = (a: PersonView, b: PersonView) => a.name.localeCompare(b.name, "fr");
   const people = shown.sort((a, b) =>
-    sort === "score"
-      ? b.necroScore - a.necroScore
-      : sort === "bets"
-        ? b.betCount - a.betCount
-        : a.name.localeCompare(b.name, "fr"),
+    sort === "death"
+      ? // Most recent deaths first, then the living by name.
+        (b.deathDate ?? "").localeCompare(a.deathDate ?? "") || byName(a, b)
+      : sort === "score"
+        ? b.necroScore - a.necroScore
+        : sort === "bets"
+          ? b.betCount - a.betCount
+          : byName(a, b),
   );
 
   return (
@@ -67,17 +78,16 @@ export function PeopleTab(props: {
       {state.people.length > 0 && (
         <div class="sort">
           <Codicon name="sort" label="Trier" />
-          {(
-            [
-              ["name", "Nom"],
-              ["score", "NecroScore"],
-              ["bets", "Paris"],
-            ] as const
-          ).map(([id, label]) => (
-            <button key={id} class={sort === id ? "chip active" : "chip"} onClick={() => setSort(id)}>
-              {label}
-            </button>
-          ))}
+          <span class="sort-select">
+            <select aria-label="Trier" value={sort} onChange={(e) => setSort(e.currentTarget.value as Sort)}>
+              {SORTS.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <span class="chevron" aria-hidden="true" />
+          </span>
           <span class="filters">
             <Codicon name="filter" label="Filtrer" />
             {FILTERS.map(([id, emoji, label]) => (
