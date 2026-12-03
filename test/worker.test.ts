@@ -6,6 +6,7 @@ import { checkDeaths } from "../src/worker/cron.js";
 import type { Deps, LinkButton } from "../src/worker/deps.js";
 import type { Env } from "../src/worker/env.js";
 import { setAnnounceThread } from "../src/worker/db.js";
+import { formatDate } from "../src/worker/messages.js";
 import { createApp } from "../src/worker/index.js";
 import type { GameResponse } from "../src/shared/api.js";
 import { claimDate, firstParagraph, lookupWikipediaMany, parseWikipediaUrl } from "../src/worker/wikidata.js";
@@ -48,6 +49,13 @@ describe("initData", () => {
     expect(await verifyInitData(raw, "999:other-token", now)).toBeNull();
     expect(await verifyInitData(raw, BOT_TOKEN, now + 2 * 24 * 3600 * 1000)).toBeNull();
     expect(await verifyInitData("user=x", BOT_TOKEN, now)).toBeNull();
+  });
+});
+
+describe("messages", () => {
+  it("writes the first day of a month as « 1er »", () => {
+    expect(formatDate("2027-05-01")).toBe("1er mai 2027");
+    expect(formatDate("2027-05-11")).toBe("11 mai 2027");
   });
 });
 

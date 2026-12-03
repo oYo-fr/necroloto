@@ -9,10 +9,12 @@ export function html(text: string): string {
 const points = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 export const formatPoints = (n: number) => points.format(n);
 
+/** « 5 mai 2026 », and « 1er mai 2026 » for the first day of a month. */
 export function formatDate(date: IsoDate): string {
-  return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
+  const text = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
     new Date(`${date}T00:00:00Z`),
   );
+  return text.replace(/^1 /, "1er ");
 }
 
 export function phaseText(phase: Phase, year: number): string {
