@@ -1152,24 +1152,6 @@ button:disabled {
   margin-bottom: 10px;
   font-weight: 700;
 }
-.legend-items {
-  display: flex;
-  gap: 10px;
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--hint);
-}
-.legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.swatch {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-}
 .bar-row {
   display: grid;
   grid-template-columns: 84px 1fr;
@@ -1207,23 +1189,8 @@ button:disabled {
   border-radius: 0 4px 4px 0; /* rounded at the data end, square on the baseline */
   background: var(--accent);
 }
-.bar.gold,
-.swatch.gold {
+.bar.gold {
   background: #e2b84d;
-}
-.bar.stack.staked {
-  border-radius: 0;
-}
-.bar.stack.staked:last-of-type,
-.bar.stack.left {
-  border-radius: 0 4px 4px 0;
-}
-.bar.stack.left,
-.swatch.left {
-  background: rgb(127 127 127 / 0.35);
-}
-.swatch.staked {
-  background: var(--accent);
 }
 .bar-value {
   min-width: 52px;
