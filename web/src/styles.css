@@ -96,7 +96,8 @@ input {
   opacity: 0.75;
 }
 .card.me {
-  outline: 2px solid var(--accent);
+  /* Inside the card: an outline would spill over the next tab's page. */
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 .card.player {
   cursor: pointer;
@@ -450,7 +451,7 @@ button:disabled {
   background: rgb(127 127 127 / 0.08);
 }
 .winners li.me {
-  outline: 1px solid var(--link);
+  box-shadow: inset 0 0 0 1px var(--link);
 }
 
 .win-overlay {
@@ -1002,7 +1003,7 @@ button:disabled {
   background: rgb(127 127 127 / 0.08);
 }
 .final-ranking li.me {
-  outline: 1px solid var(--link);
+  box-shadow: inset 0 0 0 1px var(--link);
 }
 .progress {
   margin: 10px 0 0;
