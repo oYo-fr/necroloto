@@ -896,21 +896,28 @@ button:disabled {
   filter: grayscale(1);
 }
 
-/* --- Tab changes --------------------------------------------------------------- */
+/* --- Tabs as pages side by side ------------------------------------------------- */
 
-main.slide-left {
-  animation: slide-left 0.22s ease-out;
+.pager {
+  overflow: hidden;
+  touch-action: pan-y; /* vertical scrolling stays the browser's; horizontal drags move the pages */
+  transition: height 0.2s ease;
 }
-main.slide-right {
-  animation: slide-right 0.22s ease-out;
+.strip {
+  display: flex;
+  align-items: flex-start;
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
 }
-@keyframes slide-left {
-  from { opacity: 0; transform: translateX(40px); }
+.strip.dragging {
+  transition: none;
 }
-@keyframes slide-right {
-  from { opacity: 0; transform: translateX(-40px); }
+.page {
+  flex: 0 0 100%;
+  min-width: 0;
 }
 .app {
+  touch-action: pan-y; /* a horizontal swipe anywhere drags the tabs */
   overflow-x: clip; /* the sliding tab must not widen the page; clip keeps the tabs sticky */
 }
 .settings-result {

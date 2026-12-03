@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { GameResponse, GamesResponse, RetroView } from "../../src/shared/api";
 import { api, errorMessage, gameApi, type GameApi } from "./api";
 import { AnnounceDeathButton } from "./announce-death";
+import { Pages, usePager } from "./pager";
 import { RetroSequence } from "./retro";
 import { SettingsDialog } from "./settings";
 import { YearPicker } from "./year-picker";
@@ -50,9 +51,6 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("people");
-  /** Side the shown tab slides in from, after a tab change. */
-  const [slide, setSlide] = useState<"left" | "right" | null>(null);
-  const swipe = useRef<{ x: number; y: number; at: number } | null>(null);
   const game = useMemo(() => (year === null ? null : gameApi(year)), [year]);
   const [popups, setPopups] = useState<DeathStep[]>([]);
   /** Announcements already queued, so a state refresh does not queue them again. */
@@ -124,33 +122,10 @@ export function App() {
     return () => clearTimeout(timer);
   }, [error]);
 
-  /** Shows a tab, sliding in from the side it is on. */
-  function showTab(next: Tab) {
-    const from = TABS.findIndex(([id]) => id === tab);
-    const to = TABS.findIndex(([id]) => id === next);
-    if (to === from) return;
-    setSlide(to > from ? "left" : "right");
-    setTab(next);
-  }
-
-  // A horizontal swipe anywhere moves to the next or previous tab.
-  function swipeStart(e: TouchEvent) {
-    const t = e.touches[0]!;
-    swipe.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
-  }
-  function swipeEnd(e: TouchEvent) {
-    const start = swipe.current;
-    swipe.current = null;
-    // Not over a window, a form field, or a horizontally scrolling element.
-    const target = e.target as HTMLElement;
-    if (!start || popups.length > 0 || retro || target.closest(".popup-overlay, .zoom, input, textarea, .year-picker")) return;
-    const t = e.changedTouches[0]!;
-    const dx = t.clientX - start.x;
-    const dy = t.clientY - start.y;
-    if (Math.abs(dx) < 60 || Math.abs(dx) < 1.5 * Math.abs(dy) || Date.now() - start.at > 800) return;
-    const index = TABS.findIndex(([id]) => id === tab) + (dx < 0 ? 1 : -1);
-    if (index >= 0 && index < TABS.length) showTab(TABS[index]![0]);
-  }
+  // The tabs are pages side by side, which a horizontal swipe anywhere drags.
+  const tabIndex = TABS.findIndex(([id]) => id === tab);
+  const showTab = (next: Tab) => setTab(next);
+  const pager = usePager(TABS.length, tabIndex, (i) => setTab(TABS[i]![0]), popups.length === 0 && !retro);
 
   if (fatal) return <div class="screen-message">{fatal}</div>;
   if (!games || !game) return <div class="screen-message">Chargement…</div>;
@@ -176,7 +151,7 @@ export function App() {
   };
 
   return (
-    <div class="app" onTouchStart={swipeStart} onTouchEnd={swipeEnd}>
+    <div class="app" {...pager.handlers}>
       <header class="header">
         <div class="title-row">
           <h1>Nécroloto</h1>
@@ -199,10 +174,12 @@ export function App() {
         <div class="screen-message">Chargement…</div>
       ) : (
         <>
-          <main key={tab} class={slide ? `slide-${slide}` : undefined}>
-            {tab === "people" && <PeopleTab state={state} actions={actions} />}
-            {tab === "bets" && <MyBetsTab state={state} actions={actions} onBrowse={() => showTab("people")} />}
-            {tab === "ranking" && <RankingTab state={state} actions={actions} />}
+          <main>
+            <Pages index={tabIndex} offset={pager.offset} viewport={pager.viewport}>
+              <PeopleTab state={state} actions={actions} />
+              <MyBetsTab state={state} actions={actions} onBrowse={() => showTab("people")} />
+              <RankingTab state={state} actions={actions} />
+            </Pages>
           </main>
           <footer class="footer">Âges et NecroScores au {fmtDate(state.game.refDate)}.</footer>
         </>
