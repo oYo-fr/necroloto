@@ -15,3 +15,11 @@ export function fmtDate(iso: string): string {
 export function plural(n: number, one: string, many: string): string {
   return `${n} ${n > 1 ? many : one}`;
 }
+
+/** « 3 décembre à 02:45 », in the device's time zone. */
+export function fmtDateTime(iso: string): string {
+  const d = new Date(iso);
+  const day = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long" }).format(d).replace(/^1 /, "1er ");
+  const time = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" }).format(d);
+  return `${day} à ${time}`;
+}

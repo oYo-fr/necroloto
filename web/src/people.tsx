@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import type { GameResponse, PersonView } from "../../src/shared/api";
 import type { Actions } from "./app";
 import { api, errorMessage, type PersonForm } from "./api";
-import { fmtDate, fmtOdds, fmtPoints } from "./format";
+import { fmtDate, fmtDateTime, fmtOdds, fmtPoints } from "./format";
 import { available, StakeStepper } from "./stake";
 import { Avatar } from "./avatar";
 import { Codicon } from "./codicon";
@@ -98,6 +98,7 @@ export function PeopleTab({ state, actions }: { state: GameResponse; actions: Ac
       {people.map((p) => (
         <PersonCard key={p.id} person={p} state={state} actions={actions} />
       ))}
+      {state.lastDeathCheck && <p class="footer">Décès vérifiés sur Wikidata le {fmtDateTime(state.lastDeathCheck)}.</p>}
     </section>
   );
 }

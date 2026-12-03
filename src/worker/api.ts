@@ -205,7 +205,12 @@ export function createApi(deps: Deps) {
       const won = (JSON.parse(row.winners_json) as { playerId: number }[]).some((w) => w.playerId === c.var.user.id);
       unseenDeaths.push(toDeathNews(row, won && row.game_id !== null ? await rankIn(c, row.game_id) : null));
     }
-    return { ...state, me: { id: c.var.user.id, isPlayer, unseenDeaths, unseenRetro: await unseenRetro(c) } };
+    const checked = await db.lastRun(c.env.DB, "deaths-checked");
+    return {
+      ...state,
+      lastDeathCheck: checked === null ? null : new Date(checked).toISOString(),
+      me: { id: c.var.user.id, isPlayer, unseenDeaths, unseenRetro: await unseenRetro(c) },
+    };
   }
 
   /** From December 31st 23:59 to January 31st, the game just over, if the caller played it and has not seen its review. */

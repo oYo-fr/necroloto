@@ -10,6 +10,13 @@ import type { Env } from "./env.js";
  * death once per group (see recordDeath). Returns the deaths announced.
  */
 export async function checkDeaths(env: Env, deps: Deps): Promise<number> {
+  const announced = await findDeaths(env, deps);
+  // Shown in the Mini App, under the list of People.
+  await db.setRun(env.DB, "deaths-checked", deps.now().getTime());
+  return announced;
+}
+
+async function findDeaths(env: Env, deps: Deps): Promise<number> {
   const today = todayIn(env.TIME_ZONE, deps.now());
   await resolveWikidataIds(env, deps);
   await fillImages(env, deps);

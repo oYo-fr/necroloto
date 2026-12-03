@@ -110,6 +110,8 @@ export interface GameResponse extends GameState {
    * `unseenDeaths`: recent deaths, of any year, the caller has not seen announced in the
    * Mini App yet, oldest death first.
    */
+  /** When deaths were last checked on Wikidata (ISO date and time), if ever. */
+  lastDeathCheck: string | null;
   me: {
     id: number;
     isPlayer: boolean;

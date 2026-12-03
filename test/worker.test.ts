@@ -414,6 +414,7 @@ describe("worker", () => {
     wikidataDeaths.set("Q1", "2027-01-04");
     const check = async () => (await call(1, "POST", "/check")).json as unknown as { ran: boolean; deaths: number };
     expect(await check()).toEqual({ ran: true, deaths: 1 });
+    expect((await call(1, "GET", "/games/2027")).json.lastDeathCheck).toBe(now.toISOString());
     now = new Date(now.getTime() + 30_000);
     expect(await check()).toEqual({ ran: false, deaths: 0 });
     now = new Date(now.getTime() + 31_000);

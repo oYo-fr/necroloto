@@ -8,7 +8,6 @@ import { RetroSequence } from "./retro";
 import { SettingsDialog } from "./settings";
 import { YearPicker } from "./year-picker";
 import { DeathPopup, deathSteps, type DeathStep } from "./death-popups";
-import { fmtDate } from "./format";
 import { MyBetsTab } from "./my-bets";
 import { PeopleTab } from "./people";
 import { RankingTab } from "./ranking";
@@ -201,7 +200,6 @@ export function App() {
               </>
             </Pages>
           </main>
-          <footer class="footer">Âges et NecroScores au {fmtDate(state.game.refDate)}.</footer>
         </>
       )}
       {state && <AnnounceDeathButton actions={actions} />}

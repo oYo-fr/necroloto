@@ -463,6 +463,18 @@ export async function listBetsOnPerson(
  * Records that the job `name` runs now, unless it ran less than `minGapMs` ago. Returns
  * whether it may run.
  */
+export async function setRun(db: D1Database, name: string, nowMs: number) {
+  await db
+    .prepare("INSERT INTO runs (name, at) VALUES (?1, ?2) ON CONFLICT (name) DO UPDATE SET at = ?2")
+    .bind(name, nowMs)
+    .run();
+}
+
+export async function lastRun(db: D1Database, name: string): Promise<number | null> {
+  const row = await db.prepare("SELECT at FROM runs WHERE name = ?1").bind(name).first<{ at: number }>();
+  return row?.at ?? null;
+}
+
 export async function claimRun(db: D1Database, name: string, nowMs: number, minGapMs: number): Promise<boolean> {
   const row = await db
     .prepare(
