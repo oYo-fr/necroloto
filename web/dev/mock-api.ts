@@ -11,7 +11,7 @@ import type { Plugin } from "vite";
 import type { Deps } from "../../src/worker/deps.js";
 import type { Env } from "../../src/worker/env.js";
 import { createApp } from "../../src/worker/index.js";
-import { fetchSummaries, lookupWikipedia } from "../../src/worker/wikidata.js";
+import { fetchSummaries, lookupWikipedia, searchWikipedia } from "../../src/worker/wikidata.js";
 import { createTestD1 } from "../../test/helpers/d1.js";
 
 const TOKEN = "0:dev";
@@ -48,6 +48,7 @@ export function mockApi(): Plugin {
     lookupWikipediaMany: async (urls) => new Map(urls.map((u) => [u, null])),
     fetchDeathDates: async () => new Map(),
     fetchSummaries: (urls) => fetchSummaries(urls),
+    searchWikipedia: (query) => searchWikipedia(query),
     sendMessage: async () => {},
   };
   const app = createApp(deps);

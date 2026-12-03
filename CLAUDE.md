@@ -37,8 +37,9 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
 - Décès (3 décembre 2026) : pas de saisie manuelle de date ni de bouton « Signaler le décès ».
   Un décès doit être confirmé par Wikidata (P570). Deux entrées, un seul chemin
   (`recordDeath` dans `src/worker/deaths.ts`) : le cron (tous les People vivants de toutes les
-  parties) et le bouton 🕯️ (lien Wikipédia, hors liste seulement pour un décès des 60 derniers
-  jours). Un décès = une annonce par groupe (`death_news`), couvrant toutes ses parties :
+  parties) et le bouton 🕯️ (nom recherché sur Wikipédia via `GET /api/search`, ou lien ; aperçu
+  `GET /api/preview` ; photo remplaçable par une URL donnée à la main ; hors liste seulement pour
+  un décès des 60 derniers jours). Un décès = une annonce par groupe (`death_news`), couvrant toutes ses parties :
   gagnants (année du décès), « avant l'heure » (partie suivante : retiré, mises rendues),
   « après l'heure » (parties précédentes). Le texte du message est dans `deathNewsText`.
 - Mini App : à l'ouverture, pour chaque annonce non vue (30 derniers jours), une fenêtre

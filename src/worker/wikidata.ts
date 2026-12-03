@@ -8,8 +8,8 @@ const USER_AGENT = "Necroloto/0.1 (https://github.com/oYo-fr/necroloto; Telegram
 
 export type Fetch = typeof fetch;
 
-export type { WikiPerson } from "../shared/api.js";
-import type { WikiPerson } from "../shared/api.js";
+export type { WikiCandidate, WikiPerson } from "../shared/api.js";
+import type { WikiCandidate, WikiPerson } from "../shared/api.js";
 
 /** `https://fr.wikipedia.org/wiki/Jane_Doe` → `{ lang: "fr", title: "Jane Doe" }`. */
 export function parseWikipediaUrl(url: string): { lang: string; title: string } | null {
@@ -222,4 +222,40 @@ export function firstParagraph(text: string): string | null {
   const cut = paragraph.slice(0, INTRO_MAX);
   const end = cut.lastIndexOf(". ");
   return end > INTRO_MAX / 2 ? cut.slice(0, end + 1) : `${cut.trimEnd()}…`;
+}
+
+
+/** Most results a search returns. */
+const SEARCH_LIMIT = 8;
+
+/**
+ * Searches French Wikipedia for articles about `query`, best match first, in one request.
+ * Only articles with a Wikidata item are kept: a death can only be checked there.
+ */
+export async function searchWikipedia(query: string, fetchFn: Fetch = fetch): Promise<WikiCandidate[]> {
+  const data: {
+    query?: {
+      pages?: {
+        title: string;
+        index?: number;
+        description?: string;
+        pageprops?: { wikibase_item?: string };
+        thumbnail?: { source: string };
+      }[];
+    };
+  } = await getJson(
+    fetchFn,
+    "https://fr.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1" +
+      `&generator=search&gsrnamespace=0&gsrlimit=${SEARCH_LIMIT}&gsrsearch=${encodeURIComponent(query)}` +
+      `&prop=pageprops|pageimages|description&ppprop=wikibase_item&piprop=thumbnail&pithumbsize=${IMAGE_WIDTH}`,
+  );
+  return (data.query?.pages ?? [])
+    .filter((p) => p.pageprops?.wikibase_item)
+    .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+    .map((p) => ({
+      url: `https://fr.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, "_"))}`,
+      title: p.title,
+      description: p.description ?? null,
+      image: p.thumbnail?.source ?? null,
+    }));
 }

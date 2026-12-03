@@ -62,9 +62,11 @@ Un décès n'est enregistré que s'il est confirmé par Wikidata (date de décè
 Il y a deux façons de le constater :
 - le bot vérifie toutes les 15 minutes les People encore vivants de toutes les parties du groupe
   (années passées, en cours et suivante) ;
-- n'importe quel membre peut l'annoncer avec le bouton 🕯️ de la Mini App, à partir de la page
-  Wikipédia, que la personne soit dans une liste ou non (hors des listes, seulement pour un décès
-  des 60 derniers jours).
+- n'importe quel membre peut l'annoncer avec le bouton 🕯️ de la Mini App, à partir d'un nom
+  (recherche sur Wikipédia, puis choix parmi les articles trouvés) ou d'un lien Wikipédia, que la
+  personne soit dans une liste ou non (hors des listes, seulement pour un décès des 60 derniers
+  jours). La fenêtre montre la personne avant l'annonce, et permet de remplacer sa photo par une
+  image de son choix (lien https).
 
 Dans les deux cas, le décès est traité une seule fois pour le groupe, dans toutes ses parties :
 - dans la partie de l'année du décès, les paris sur lui rapportent leurs 👼 ;

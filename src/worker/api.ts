@@ -10,7 +10,7 @@ import {
   type IsoDate,
   type RuleCheck,
 } from "../engine/index.js";
-import type { ApiErrorCode, DeathNews, GameResponse, GamesResponse, RetroView } from "../shared/api.js";
+import type { ApiErrorCode, DeathNews, DeathPreview, GameResponse, GamesResponse, RetroView } from "../shared/api.js";
 import { isImportedPlayer } from "../shared/api.js";
 import { displayName, verifyInitData, type TelegramUser } from "./auth.js";
 import * as db from "./db.js";
@@ -57,6 +57,16 @@ async function readJson(c: Context): Promise<Record<string, unknown> | null> {
     return body && typeof body === "object" && !Array.isArray(body) ? body : null;
   } catch {
     return null;
+  }
+}
+
+/** An https link to a picture, short enough to store. */
+function isImageUrl(value: string): boolean {
+  if (value.length > 500) return false;
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
   }
 }
 
@@ -114,6 +124,42 @@ export function createApi(deps: Deps) {
     if (!(await db.claimRun(c.env.DB, "check", deps.now().getTime(), CHECK_GAP_MS))) return c.json({ ran: false, deaths: 0 });
     const deaths = await checkDeaths(c.env, deps);
     return c.json({ ran: true, deaths });
+  });
+
+  /**
+   * The candle button's search: a Wikipedia link gives that article, a name the articles
+   * that match it (best first).
+   */
+  api.get("/search", async (c) => {
+    const query = (c.req.query("q") ?? "").trim();
+    if (!query || query.length > 200) return fail(c, "bad_request", 400);
+    if (parseWikipediaUrl(query)) return c.json({ results: [{ url: query, title: "", description: null, image: null }] });
+    try {
+      return c.json({ results: await deps.searchWikipedia(query) });
+    } catch (err) {
+      console.error("Wikipedia search failed", err);
+      return fail(c, "wiki_not_found", 404);
+    }
+  });
+
+  /** What the candle button shows of a person before announcing their death. */
+  api.get("/preview", async (c) => {
+    const url = c.req.query("url") ?? "";
+    if (!parseWikipediaUrl(url)) return fail(c, "bad_request", 400);
+    const [wiki, summary] = await Promise.all([
+      deps.lookupWikipedia(url).catch(() => null),
+      deps.fetchSummaries([url]).then((found) => found.get(url) ?? null, () => null),
+    ]);
+    if (!wiki) return fail(c, "wiki_not_found", 404);
+    const preview: DeathPreview = {
+      url,
+      name: wiki.name ?? parseWikipediaUrl(url)!.title,
+      birthDate: wiki.birthDate,
+      deathDate: wiki.deathDate,
+      intro: summary?.intro ?? null,
+      image: summary?.image ?? null,
+    };
+    return c.json(preview);
   });
 
   /** Prefills the person form from a Wikipedia link. */
@@ -314,13 +360,19 @@ export function createApi(deps: Deps) {
         return null;
       },
     );
+    // A picture given by hand replaces the article's, for the announcement and the lists.
+    const imageUrl = typeof body?.imageUrl === "string" ? body.imageUrl.trim() : "";
+    if (imageUrl && !isImageUrl(imageUrl)) return fail(c, "bad_request", 400);
+    if (imageUrl) {
+      for (const row of alive) await db.setWikiImage(c.env.DB, row.id, imageUrl);
+    }
     const facts = {
       wikidataId: wiki.wikidataId,
       name: alive[0]?.name ?? wiki.name ?? page.title,
       birthDate: alive[0]?.birth_date ?? wiki.birthDate,
       deathDate,
       wikiUrl: url,
-      summary,
+      summary: imageUrl ? { intro: summary?.intro ?? null, image: imageUrl } : summary,
     };
     await recordDeath(c.env, deps, chatId, facts, alive, c.var.today, displayName(c.var.user));
     return c.json(await gameState(c));

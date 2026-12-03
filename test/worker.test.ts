@@ -150,6 +150,7 @@ describe("worker", () => {
     Deja_morte: { wikidataId: "Q9", name: "Déjà morte", birthDate: "1930-03-01", deathDate: "2026-12-01" },
     Morte_en_janvier: { wikidataId: "Q10", name: "Morte en janvier", birthDate: "1930-03-01", deathDate: "2027-01-03" },
     Hors_liste: { wikidataId: "Q7", name: "Hors Liste", birthDate: "1940-02-01", deathDate: null },
+    Sans_photo: { wikidataId: "Q11", name: "Sans Photo", birthDate: "1940-02-01", deathDate: null },
   };
   const deps: Deps = {
     now: () => now,
@@ -161,7 +162,13 @@ describe("worker", () => {
     lookupWikipediaMany: async (urls) =>
       new Map(urls.map((u) => [u, u.endsWith("/Cadet") ? { wikidataId: "Q5", name: "Cadet", birthDate: null, deathDate: null } : null])),
     fetchSummaries: async (urls) =>
-      new Map(urls.map((u) => [u, { intro: `Intro de ${u.split("/").pop()}.`, image: `${u}.jpg` }])),
+      new Map(
+        urls.map((u) => [u, { intro: `Intro de ${u.split("/").pop()}.`, image: u.endsWith("/Sans_photo") ? null : `${u}.jpg` }]),
+      ),
+    searchWikipedia: async (query) =>
+      Object.entries(wiki)
+        .filter(([, p]) => p.name!.toLowerCase().includes(query.toLowerCase()))
+        .map(([page, p]) => ({ url: `https://fr.wikipedia.org/wiki/${page}`, title: p.name!, description: null, image: null })),
     fetchDeathDates: async (ids) => new Map([...wikidataDeaths].filter(([id]) => ids.includes(id))),
     sendMessage: async (_token, chatId, text, threadId, button) => void sent.push({ chatId, text, threadId, button }),
   };
@@ -497,6 +504,32 @@ describe("worker", () => {
     // Too old to be news.
     wikidataDeaths.set("Q9", "2026-12-01");
     expect((await announce(1, "https://fr.wikipedia.org/wiki/Deja_morte")).json.error).toBe("invalid_date");
+  });
+
+  it("finds people for the candle button by name or link, and shows them before announcing", async () => {
+    now = new Date("2027-05-02T07:00:00Z");
+    const search = async (q: string) => ((await call(1, "GET", `/search?q=${encodeURIComponent(q)}`)).json as unknown as { results: { url: string }[] }).results;
+    expect((await search("hors")).map((r) => r.url)).toEqual(["https://fr.wikipedia.org/wiki/Hors_liste"]);
+    expect(await search("https://fr.wikipedia.org/wiki/Doyenne")).toMatchObject([{ url: "https://fr.wikipedia.org/wiki/Doyenne" }]);
+
+    const preview = async (url: string) => (await call(1, "GET", `/preview?url=${encodeURIComponent(url)}`)).json;
+    expect(await preview("https://fr.wikipedia.org/wiki/Hors_liste")).toEqual({
+      url: "https://fr.wikipedia.org/wiki/Hors_liste",
+      name: "Hors Liste",
+      birthDate: "1940-02-01",
+      deathDate: null,
+      intro: "Intro de Hors_liste.",
+      image: "https://fr.wikipedia.org/wiki/Hors_liste.jpg",
+    });
+
+    // No picture in the article: the announcer gives one (they may also replace the article's).
+    wikidataDeaths.set("Q11", "2027-05-01");
+    expect((await preview("https://fr.wikipedia.org/wiki/Sans_photo")) as unknown).toMatchObject({ deathDate: "2027-05-01", image: null });
+    const post = (imageUrl: string) =>
+      call(1, "POST", "/games/2027/deaths", { wikiUrl: "https://fr.wikipedia.org/wiki/Sans_photo", imageUrl });
+    expect((await post("javascript:alert(1)")).json.error).toBe("bad_request");
+    const { json } = await post("https://example.org/photo.jpg");
+    expect(json.me.unseenDeaths[0]).toMatchObject({ name: "Sans Photo", wikiImage: "https://example.org/photo.jpg" });
   });
 
   it("records a death announced with the candle button like the periodic check", async () => {

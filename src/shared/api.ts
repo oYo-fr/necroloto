@@ -144,6 +144,25 @@ export interface GamesResponse {
   currentYear: number;
 }
 
+/** A Wikipedia article proposed when announcing a death by name. */
+export interface WikiCandidate {
+  url: string;
+  title: string;
+  description: string | null;
+  image: string | null;
+}
+
+/** What the candle button shows before announcing: the person, and whether they died. */
+export interface DeathPreview {
+  url: string;
+  name: string;
+  birthDate: string | null;
+  /** Null when Wikidata does not know of a death (yet). */
+  deathDate: string | null;
+  intro: string | null;
+  image: string | null;
+}
+
 export interface WikiPerson {
   wikidataId: string;
   name: string | null;

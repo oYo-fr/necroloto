@@ -1,6 +1,6 @@
 import type { IsoDate } from "../engine/index.js";
 import { isChatMember } from "./telegram.js";
-import { fetchDeathDates, fetchSummaries, lookupWikipedia, lookupWikipediaMany, type WikiPerson, type WikiSummary } from "./wikidata.js";
+import { fetchDeathDates, fetchSummaries, lookupWikipedia, lookupWikipediaMany, searchWikipedia, type WikiCandidate, type WikiPerson, type WikiSummary } from "./wikidata.js";
 
 /** Button under a message that opens a link (the Mini App, in groups). */
 export interface LinkButton {
@@ -15,6 +15,8 @@ export interface Deps {
   lookupWikipedia(url: string): Promise<WikiPerson | null>;
   lookupWikipediaMany(urls: string[]): Promise<Map<string, WikiPerson | null>>;
   fetchDeathDates(wikidataIds: string[]): Promise<Map<string, IsoDate>>;
+  /** French Wikipedia articles matching a name, best first. */
+  searchWikipedia(query: string): Promise<WikiCandidate[]>;
   /** First paragraph and picture of Wikipedia articles, by link. */
   fetchSummaries(urls: string[]): Promise<Map<string, WikiSummary>>;
   /** Sends to a forum topic when threadId is given, else to the General topic. */
@@ -28,6 +30,7 @@ export const liveDeps: Deps = {
   lookupWikipediaMany: (urls) => lookupWikipediaMany(urls),
   fetchDeathDates: (ids) => fetchDeathDates(ids),
   fetchSummaries: (urls) => fetchSummaries(urls),
+  searchWikipedia: (query) => searchWikipedia(query),
   async sendMessage(botToken, chatId, text, threadId, button) {
     const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: "POST",

@@ -1,4 +1,12 @@
-import type { ApiErrorCode, GameResponse, GamesResponse, RetroView, WikiPerson } from "../../src/shared/api";
+import type {
+  ApiErrorCode,
+  DeathPreview,
+  GameResponse,
+  GamesResponse,
+  RetroView,
+  WikiCandidate,
+  WikiPerson,
+} from "../../src/shared/api";
 import { tg } from "./telegram";
 
 export class ApiError extends Error {
@@ -34,6 +42,9 @@ export const api = {
   /** Runs the death check now (at most once a minute for everybody). */
   check: () => request<{ ran: boolean; deaths: number }>("POST", "/check"),
   lookup: (url: string) => request<WikiPerson>("GET", `/lookup?url=${encodeURIComponent(url)}`),
+  /** Wikipedia articles for a name, or the article of a link. */
+  search: (q: string) => request<{ results: WikiCandidate[] }>("GET", `/search?q=${encodeURIComponent(q)}`),
+  preview: (url: string) => request<DeathPreview>("GET", `/preview?url=${encodeURIComponent(url)}`),
 };
 
 /** Calls about one game, the year shown in the Mini App. */
@@ -48,7 +59,8 @@ export function gameApi(year: number) {
     retro: () => request<RetroView>("GET", `${base}/retro`),
     markRetroSeen: () => request<{ ok: true }>("POST", `${base}/retro/seen`),
     markDeathsSeen: (newsIds: number[]) => request<{ ok: true }>("POST", `${base}/deaths/seen`, { newsIds }),
-    announceDeath: (wikiUrl: string) => request<GameResponse>("POST", `${base}/deaths`, { wikiUrl }),
+    announceDeath: (wikiUrl: string, imageUrl?: string) =>
+      request<GameResponse>("POST", `${base}/deaths`, { wikiUrl, imageUrl }),
   };
 }
 
