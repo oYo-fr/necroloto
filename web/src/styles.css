@@ -1384,3 +1384,14 @@ button:disabled {
   .podium-player { opacity: 1; }
   .confetti { display: none; }
 }
+.page-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.chip.review-button {
+  padding: 4px 10px;
+  font-size: 18px;
+  line-height: 1.2;
+}

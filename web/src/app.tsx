@@ -183,7 +183,20 @@ export function App() {
           <main>
             <Pages index={tabIndex} offset={pager.offset} viewport={pager.viewport}>
               <>
-                <h2 class="page-title">{title("ranking")}</h2>
+                <div class="page-title-row">
+                  <h2 class="page-title">{title("ranking")}</h2>
+                  {/* A finished year: its review can be watched again. */}
+                  {state.game.year < games.currentYear && (
+                    <button
+                      class="chip review-button"
+                      aria-label={`Revoir le bilan ${state.game.year}`}
+                      title={`Revoir le bilan ${state.game.year}`}
+                      onClick={() => showRetro(state.game.year)}
+                    >
+                      📼
+                    </button>
+                  )}
+                </div>
                 <RankingTab state={state} actions={actions} />
               </>
               <>
