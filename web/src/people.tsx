@@ -4,6 +4,7 @@ import type { Actions } from "./app";
 import { api, errorMessage, type PersonForm } from "./api";
 import { fmtDate, fmtOdds, fmtPoints } from "./format";
 import { available, StakeStepper } from "./stake";
+import { Avatar } from "./avatar";
 import { openLink } from "./telegram";
 
 type Sort = "name" | "score" | "bets";
@@ -78,7 +79,9 @@ function PersonCard({ person, state, actions }: { person: PersonView; state: Gam
   const bets = state.bets.filter((b) => b.personId === person.id).sort((a, b) => b.stake - a.stake);
 
   return (
-    <article class={dead ? "card dead" : "card"}>
+    <article class={dead ? "card person dead" : "card person"}>
+      <Avatar name={person.name} image={person.wikiImage} dead={dead} />
+      <div class="person-body">
       <div class="card-head">
         <h2>
           {person.wikiUrl ? (
@@ -115,6 +118,7 @@ function PersonCard({ person, state, actions }: { person: PersonView; state: Gam
           </button>
         </div>
       )}
+      </div>
       {mode === "edit" && (
         <PersonEditor
           initial={person}

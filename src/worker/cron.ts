@@ -12,6 +12,7 @@ import type { Env } from "./env.js";
 export async function checkDeaths(env: Env, deps: Deps): Promise<number> {
   const today = todayIn(env.TIME_ZONE, deps.now());
   await resolveWikidataIds(env, deps);
+  await fillImages(env, deps);
   const alive = await db.listAliveWatched(env.DB);
   if (alive.length === 0) return 0;
   const deaths = await deps.fetchDeathDates([...new Set(alive.map((p) => p.wikidata_id!))]);
@@ -68,5 +69,22 @@ async function resolveWikidataIds(env: Env, deps: Deps) {
     }
   } catch (err) {
     console.error("Could not resolve Wikidata ids", err);
+  }
+}
+
+/** Most pictures looked up per run: 5 Wikipedia requests. */
+const IMAGES_PER_RUN = 100;
+
+/** Looks up the Wikipedia picture of people added without it (imported, or Wikipedia was down). */
+async function fillImages(env: Env, deps: Deps) {
+  const missing = await db.listMissingImages(env.DB, IMAGES_PER_RUN);
+  if (missing.length === 0) return;
+  try {
+    const found = await deps.fetchSummaries([...new Set(missing.map((p) => p.wiki_url!))]);
+    for (const person of missing) {
+      await db.setWikiImage(env.DB, person.id, found.get(person.wiki_url!)?.image ?? "");
+    }
+  } catch (err) {
+    console.error("Could not look up Wikipedia pictures", err);
   }
 }

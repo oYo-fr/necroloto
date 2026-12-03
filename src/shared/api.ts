@@ -21,6 +21,8 @@ export interface PersonView {
   birthDate: string;
   deathDate: string | null;
   wikiUrl: string | null;
+  /** Main picture of the Wikipedia article, for the avatar. */
+  wikiImage: string | null;
   addedBy: number;
   age: number;
   necroScore: number;

@@ -20,6 +20,8 @@ export interface PersonRow {
   wiki_url: string | null;
   wikidata_id: string | null;
   added_by: number;
+  /** Wikipedia picture: NULL not looked up yet, '' none. */
+  wiki_image: string | null;
 }
 
 export interface PlayerRow {
@@ -117,6 +119,8 @@ export interface PersonInput {
   birthDate: IsoDate;
   wikiUrl: string | null;
   wikidataId: string | null;
+  /** As `PersonRow.wiki_image`. */
+  wikiImage: string | null;
 }
 
 export async function insertPerson(
@@ -127,10 +131,10 @@ export async function insertPerson(
 ): Promise<PersonRow> {
   const row = await db
     .prepare(
-      `INSERT INTO people (game_id, name, birth_date, wiki_url, wikidata_id, added_by)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING *`,
+      `INSERT INTO people (game_id, name, birth_date, wiki_url, wikidata_id, wiki_image, added_by)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) RETURNING *`,
     )
-    .bind(gameId, input.name, input.birthDate, input.wikiUrl, input.wikidataId, addedBy)
+    .bind(gameId, input.name, input.birthDate, input.wikiUrl, input.wikidataId, input.wikiImage, addedBy)
     .first<PersonRow>();
   return row!;
 }
@@ -143,10 +147,10 @@ export async function updatePerson(
 ): Promise<PersonRow> {
   const row = await db
     .prepare(
-      `UPDATE people SET name = ?3, birth_date = ?4, wiki_url = ?5, wikidata_id = ?6
+      `UPDATE people SET name = ?3, birth_date = ?4, wiki_url = ?5, wikidata_id = ?6, wiki_image = ?7
        WHERE game_id = ?1 AND id = ?2 RETURNING *`,
     )
-    .bind(gameId, id, input.name, input.birthDate, input.wikiUrl, input.wikidataId)
+    .bind(gameId, id, input.name, input.birthDate, input.wikiUrl, input.wikidataId, input.wikiImage)
     .first<PersonRow>();
   return row!;
 }
@@ -215,6 +219,19 @@ export async function listPersonInChat(
     .bind(chatId, wikidataId, wikiUrl)
     .all<PersonRow>();
   return results;
+}
+
+/** People with a Wikipedia link whose picture was not looked up yet, a batch at a time. */
+export async function listMissingImages(db: D1Database, limit: number): Promise<PersonRow[]> {
+  const { results } = await db
+    .prepare("SELECT * FROM people WHERE wiki_url IS NOT NULL AND wiki_image IS NULL LIMIT ?1")
+    .bind(limit)
+    .all<PersonRow>();
+  return results;
+}
+
+export async function setWikiImage(db: D1Database, personId: number, image: string) {
+  await db.prepare("UPDATE people SET wiki_image = ?2 WHERE id = ?1").bind(personId, image).run();
 }
 
 export async function setWikidataId(db: D1Database, personId: number, wikidataId: string) {

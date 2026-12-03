@@ -168,9 +168,16 @@ export function createApi(deps: Deps) {
     const wikiUrl = typeof body?.wikiUrl === "string" && body.wikiUrl.trim() ? body.wikiUrl.trim() : null;
     if (!name || name.length > 100 || !isIsoDate(birthDate) || birthDate > c.var.today) return null;
     if (wikiUrl && !parseWikipediaUrl(wikiUrl)) return null;
-    const wiki = wikiUrl ? await deps.lookupWikipedia(wikiUrl).catch(() => null) : null;
+    const [wiki, summary] = wikiUrl
+      ? await Promise.all([
+          deps.lookupWikipedia(wikiUrl).catch(() => null),
+          // undefined when Wikipedia did not answer: the periodic check will try again.
+          deps.fetchSummaries([wikiUrl]).then((found) => found.get(wikiUrl) ?? null, () => undefined),
+        ])
+      : [null, null];
+    const wikiImage = summary === undefined ? null : (summary?.image ?? (wikiUrl ? "" : null));
     return {
-      input: { name, birthDate, wikiUrl, wikidataId: wiki?.wikidataId ?? null } satisfies db.PersonInput,
+      input: { name, birthDate, wikiUrl, wikidataId: wiki?.wikidataId ?? null, wikiImage } satisfies db.PersonInput,
       deathDate: wiki?.deathDate ?? null,
     };
   }

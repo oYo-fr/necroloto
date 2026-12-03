@@ -387,6 +387,21 @@ describe("worker", () => {
     expect(sent[0]!.text).toContain("\n\nPersonne ne l'avait celui-ci.");
   });
 
+  it("shows the Wikipedia picture of People, and looks it up later for those without", async () => {
+    await addPerson(1, "Doyenne", "1930-03-01", "https://fr.wikipedia.org/wiki/Doyenne");
+    await addPerson(1, "Cadet", "1950-06-01");
+    const people = (await call(1, "GET", "/games/2027")).json.people;
+    expect(people.find((p) => p.name === "Doyenne")!.wikiImage).toBe("https://fr.wikipedia.org/wiki/Doyenne.jpg");
+    expect(people.find((p) => p.name === "Cadet")!.wikiImage).toBeNull();
+
+    // Imported with a link but no picture yet: the periodic check fills it in.
+    const cadet = people.find((p) => p.name === "Cadet")!;
+    await env.DB.prepare("UPDATE people SET wiki_url = 'https://fr.wikipedia.org/wiki/Cadet' WHERE id = ?1").bind(cadet.id).run();
+    await checkDeaths(env, deps);
+    const after = (await call(1, "GET", "/games/2027")).json.people;
+    expect(after.find((p) => p.name === "Cadet")!.wikiImage).toBe("https://fr.wikipedia.org/wiki/Cadet.jpg");
+  });
+
   it("posts announcements in the topic set with /ici", async () => {
     await personWithBets(2027, "Doyenne", {});
     await setAnnounceThread(env.DB, CHAT_ID, 42);

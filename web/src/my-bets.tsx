@@ -8,18 +8,18 @@ export function MyBetsTab(props: { state: GameResponse; actions: Actions; onBrow
   const { state, actions } = props;
   const mine = state.bets.filter((b) => b.playerId === state.me.id);
   const people = new Map(state.people.map((p) => [p.id, p]));
-  const staked = mine.reduce((t, b) => t + b.stake, 0);
-  const gains = mine.reduce((t, b) => t + b.gain, 0);
   const open = state.game.open;
+  const left = available(state);
 
   return (
     <section>
       <ClaimBanner state={state} actions={actions} />
-      <div class="stats">
-        <Stat label="Gains" value={`${fmtPoints(gains)} 👼`} strong />
-        <Stat label="Misé" value={`${staked} / ${state.game.budget} 💀`} />
-        <Stat label="Disponible" value={`${available(state)} 💀`} />
-      </div>
+      {/* While bets are open, what is left to bet; gains and stakes are in the ranking. */}
+      {open && (
+        <p class="available">
+          <b>{left}</b> 💀 disponible{left > 1 ? "s" : ""}
+        </p>
+      )}
 
       {mine.length === 0 ? (
         <p class="empty">
@@ -56,14 +56,5 @@ export function MyBetsTab(props: { state: GameResponse; actions: Actions; onBrow
           })
       )}
     </section>
-  );
-}
-
-function Stat(props: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div class={props.strong ? "stat strong" : "stat"}>
-      <span class="stat-value">{props.value}</span>
-      <span class="stat-label">{props.label}</span>
-    </div>
   );
 }

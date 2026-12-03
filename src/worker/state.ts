@@ -40,6 +40,7 @@ export function buildGameState(
         birthDate: row.birth_date,
         deathDate: row.death_date,
         wikiUrl: row.wiki_url,
+        wikiImage: row.wiki_image || null,
         addedBy: row.added_by,
         age: s.age,
         necroScore: s.necroScore,

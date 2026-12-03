@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { GameResponse, GamesResponse, Phase } from "../../src/shared/api";
+import type { GameResponse, GamesResponse } from "../../src/shared/api";
 import { api, errorMessage, gameApi, type GameApi } from "./api";
 import { AnnounceDeathButton } from "./announce-death";
+import { YearPicker } from "./year-picker";
 import { DeathPopup, deathSteps, type DeathStep } from "./death-popups";
 import { fmtDate } from "./format";
 import { MyBetsTab } from "./my-bets";
@@ -20,18 +21,18 @@ export interface Actions {
 
 const YEAR_KEY = "necroloto.year";
 
-function phaseText(phase: Phase, year: number): string {
-  switch (phase) {
-    case "before":
-      return `Préparation : ajoutez des People et pariez jusqu'au 15 janvier ${year} inclus.`;
-    case "launch":
-      return `Lancement : ajoutez des People et pariez jusqu'au 15 janvier inclus.`;
-    case "running":
-      return `Partie en cours : paris figés depuis le 15 janvier.`;
-    case "over":
-      return `Partie terminée.`;
-  }
+/** Under the title, for a year other than the current one: what that game is. */
+function otherYearText(year: number, currentYear: number): string {
+  return year < currentYear
+    ? `Partie ${year} terminée.`
+    : `Partie ${year} en préparation : ajoutez des People et pariez jusqu'au 15 janvier ${year} inclus.`;
 }
+
+const TABS: [Tab, string][] = [
+  ["people", "People"],
+  ["bets", "Mes paris"],
+  ["ranking", "Classement"],
+];
 
 export function App() {
   const [games, setGames] = useState<GamesResponse | null>(null);
@@ -41,6 +42,9 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("people");
+  /** Side the shown tab slides in from, after a tab change. */
+  const [slide, setSlide] = useState<"left" | "right" | null>(null);
+  const swipe = useRef<{ x: number; y: number; at: number } | null>(null);
   const game = useMemo(() => (year === null ? null : gameApi(year)), [year]);
   const [popups, setPopups] = useState<DeathStep[]>([]);
   /** Announcements already queued, so a state refresh does not queue them again. */
@@ -83,6 +87,34 @@ export function App() {
     return () => clearTimeout(timer);
   }, [error]);
 
+  /** Shows a tab, sliding in from the side it is on. */
+  function showTab(next: Tab) {
+    const from = TABS.findIndex(([id]) => id === tab);
+    const to = TABS.findIndex(([id]) => id === next);
+    if (to === from) return;
+    setSlide(to > from ? "left" : "right");
+    setTab(next);
+  }
+
+  // A horizontal swipe anywhere moves to the next or previous tab.
+  function swipeStart(e: TouchEvent) {
+    const t = e.touches[0]!;
+    swipe.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+  }
+  function swipeEnd(e: TouchEvent) {
+    const start = swipe.current;
+    swipe.current = null;
+    // Not over a window, a form field, or a horizontally scrolling element.
+    const target = e.target as HTMLElement;
+    if (!start || popups.length > 0 || target.closest(".popup-overlay, .zoom, input, textarea, .year-picker")) return;
+    const t = e.changedTouches[0]!;
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < 1.5 * Math.abs(dy) || Date.now() - start.at > 800) return;
+    const index = TABS.findIndex(([id]) => id === tab) + (dx < 0 ? 1 : -1);
+    if (index >= 0 && index < TABS.length) showTab(TABS[index]![0]);
+  }
+
   if (fatal) return <div class="screen-message">{fatal}</div>;
   if (!games || !game) return <div class="screen-message">Chargement…</div>;
 
@@ -107,35 +139,20 @@ export function App() {
   };
 
   return (
-    <div class="app">
+    <div class="app" onTouchStart={swipeStart} onTouchEnd={swipeEnd}>
       <header class="header">
         <div class="title-row">
           <h1>Nécroloto</h1>
-          <div class="years">
-            {[...games.years].reverse().map((y) => (
-              <button key={y} class={y === year ? "chip active" : "chip"} onClick={() => setYear(y)}>
-                {y}
-              </button>
-            ))}
-          </div>
+          <YearPicker years={games.years} year={year!} currentYear={games.currentYear} onChange={setYear} />
         </div>
-        {state && (
-          <p class={`phase phase-${state.game.phase}`}>
-            {state.game.chatTitle && <span class="chat">{state.game.chatTitle} · </span>}
-            {phaseText(state.game.phase, state.game.year)}
-          </p>
+        {state && state.game.year !== games.currentYear && (
+          <p class={`phase phase-${state.game.phase}`}>{otherYearText(state.game.year, games.currentYear)}</p>
         )}
       </header>
 
       <nav class="tabs">
-        {(
-          [
-            ["people", "People"],
-            ["bets", "Mes paris"],
-            ["ranking", "Classement"],
-          ] as const
-        ).map(([id, label]) => (
-          <button key={id} class={tab === id ? "tab active" : "tab"} onClick={() => setTab(id)}>
+        {TABS.map(([id, label]) => (
+          <button key={id} class={tab === id ? "tab active" : "tab"} onClick={() => showTab(id)}>
             {label}
           </button>
         ))}
@@ -145,9 +162,9 @@ export function App() {
         <div class="screen-message">Chargement…</div>
       ) : (
         <>
-          <main>
+          <main key={tab} class={slide ? `slide-${slide}` : undefined}>
             {tab === "people" && <PeopleTab state={state} actions={actions} />}
-            {tab === "bets" && <MyBetsTab state={state} actions={actions} onBrowse={() => setTab("people")} />}
+            {tab === "bets" && <MyBetsTab state={state} actions={actions} onBrowse={() => showTab("people")} />}
             {tab === "ranking" && <RankingTab state={state} actions={actions} />}
           </main>
           <footer class="footer">Âges et NecroScores au {fmtDate(state.game.refDate)}.</footer>

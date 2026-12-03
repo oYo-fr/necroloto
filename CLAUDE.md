@@ -39,6 +39,11 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   personnelle (victoire, avec verrouillage du pari pendant le lancement ; moquerie « trop tard »
   ou « trop tôt ») puis la fenêtre commune, défilable sous la date du décès. Photo de l'article
   en avatar rond, agrandie en plein écran au toucher.
+- Mini App (3 décembre 2026) : années dans une liste déroulante ; texte sous le titre seulement
+  pour une année passée ou future ; changement d'onglet par swipe horizontal ; « Mes paris »
+  n'affiche que les 💀 disponibles, et seulement pendant que les paris sont ouverts ; avatar
+  rond (photo Wikipédia, `people.wiki_image`, complétée par le cron ; sinon initiales) à gauche
+  de chaque People.
 - Monnaies du jeu : les mises en « 💀 » (ex. « 20 💀 »), les gains en « 👼 » ; plus de « points ».
 - 1er décembre à minuit (Paris) : « Les paris sont ouverts ! 💀 / À votre avis, qui partira en
   [année suivante] ? ».
