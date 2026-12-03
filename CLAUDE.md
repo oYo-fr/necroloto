@@ -50,6 +50,11 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
 - Monnaies du jeu : les mises en « 💀 » (ex. « 20 💀 »), les gains en « 👼 » ; plus de « points ».
 - 1er décembre à minuit (Paris) : « Les paris sont ouverts ! 💀 / À votre avis, qui partira en
   [année suivante] ? ».
+- 31 décembre à 23:59:59 (Paris) : « Bonne année ! / <i>Profitez-en, car certains n'ont pas cette
+  chance...</i> » avec un bouton « Voir le bilan » (cron `59 22 31 12 *`, le Worker attend la 59e
+  seconde). Bilan dans la Mini App (`GET /games/:year/retro`, vu une fois par joueur jusqu'au
+  31 janvier, `retro_seen`) : introduction (ou « Bredouille ! »), un People trouvé par fenêtre,
+  « Ils t'ont échappé » et les People ratés, score final.
 - Du 1er au 15 janvier à minuit (Paris), compte à rebours dans le groupe ; texte imposé :
   « Ne soyez pas en Petretard sur votre Nécroloto ! Il vous reste x jours pour dépenser vos 💀
   ou les redistribuer ! », précédé d'un message de bienvenue le 1er janvier.

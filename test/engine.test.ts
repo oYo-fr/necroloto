@@ -7,7 +7,10 @@ import {
   canEditPerson,
   canSetBet,
   computeGame,
+  canReview,
+  clockIn,
   phaseOn,
+  retroYear,
   todayIn,
   type Bet,
   type GameConfig,
@@ -30,6 +33,17 @@ describe("dates", () => {
     expect(betDaysLeft(config, "2026-01-01")).toBe(15);
     expect(betDaysLeft(config, "2026-01-15")).toBe(1);
     expect(betDaysLeft(config, "2026-01-16")).toBeNull();
+  });
+
+  it("opens a game's review on December 31st at 23:59, and invites to it until January 31st", () => {
+    expect(clockIn("Europe/Paris", new Date("2026-12-31T22:59:59Z"))).toBe("23:59");
+    expect(retroYear("2026-12-31", "23:58")).toBeNull();
+    expect(retroYear("2026-12-31", "23:59")).toBe(2026);
+    expect(retroYear("2027-01-31", "12:00")).toBe(2026);
+    expect(retroYear("2027-02-01", "00:00")).toBeNull();
+    expect(canReview(2026, "2026-12-31", "23:00")).toBe(false);
+    expect(canReview(2026, "2026-12-31", "23:59")).toBe(true);
+    expect(canReview(2025, "2026-06-01", "12:00")).toBe(true);
   });
 
   it("splits the year into phases", () => {

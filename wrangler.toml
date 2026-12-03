@@ -10,7 +10,8 @@ directory = "./web/dist"
 # Check of deaths on Wikidata every 15 minutes (96 runs a day, well within the free plan).
 [triggers]
 # Countdown to the end of bets, January 1st to 15th: 23:00 UTC is midnight in Paris in winter.
-crons = ["*/15 * * * *", "0 23 * * *"]
+# New year, December 31st at 23:59 in Paris (the Worker waits until 23:59:59).
+crons = ["*/15 * * * *", "0 23 * * *", "59 22 31 12 *"]
 
 [[d1_databases]]
 binding = "DB"

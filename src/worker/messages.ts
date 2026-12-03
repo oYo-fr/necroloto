@@ -93,5 +93,10 @@ export function bettingOpenText(year: number): string {
 export function countdownText(year: number, daysLeft: number, firstDay = daysLeft === 15): string {
   const days = daysLeft === 1 ? "1 jour" : `${daysLeft} jours`;
   const reminder = `Ne soyez pas en Petretard sur votre Nécroloto ! Il vous reste ${days} pour dépenser vos 💀 ou les redistribuer !`;
-  return firstDay ? `🎉 Bonne année et bienvenue dans le Nécroloto ${year} !\n\n${reminder}` : reminder;
+  return firstDay ? `🎉 Bienvenue dans le Nécroloto ${year} !\n\n${reminder}` : reminder;
+}
+
+/** Sent on January 1st to the groups that played the year that just ended. */
+export function newYearText(): string {
+  return "Bonne année !\n<i>Profitez-en, car certains n'ont pas cette chance...</i>";
 }

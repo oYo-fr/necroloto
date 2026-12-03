@@ -41,7 +41,7 @@ export function DeathPopup(props: { step: DeathStep; meId: number; onClose(): vo
   }
 }
 
-const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!;
+export const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!;
 
 /** « 2025 », « 2024 et 2025 », « 2023, 2024, et 2025 ». */
 function yearsText(years: number[]): string {
@@ -50,7 +50,7 @@ function yearsText(years: number[]): string {
 }
 
 /** Emojis falling over the whole screen behind a window. */
-function Rain(props: { emojis: readonly string[]; seed: unknown }) {
+export function Rain(props: { emojis: readonly string[]; seed: unknown }) {
   const drops = useMemo(
     () =>
       Array.from({ length: 36 }, (_, i) => ({
@@ -95,7 +95,7 @@ const WIN_JOKES = [
   "Les croque-morts du monde entier saluent ton talent.",
 ];
 
-const WIN_RAIN = ["👼", "💀", "⚰️", "🪦", "💸", "✨", "🕯️", "👼", "💀"];
+export const WIN_RAIN = ["👼", "💀", "⚰️", "🪦", "💸", "✨", "🕯️", "👼", "💀"];
 
 function WinPopup(props: { news: DeathNews; me: NewsPlayer; onClose(): void }) {
   const { news, me, onClose } = props;
@@ -140,7 +140,7 @@ function rankText(rank: number, of: number): string {
 }
 
 /** Animates a number from 0 to `target`. */
-function useCountUp(target: number, durationMs: number): number {
+export function useCountUp(target: number, durationMs: number): number {
   const [value, setValue] = useState(0);
   useEffect(() => {
     const start = performance.now();
@@ -157,7 +157,7 @@ function useCountUp(target: number, durationMs: number): number {
 
 // --- Mockery: a year too late, or a year too early --------------------------
 
-const SHAME_RAIN = ["💩", "😢", "🚽", "🤡", "😭", "🧻", "🐌", "🥲", "💩"];
+export const SHAME_RAIN = ["💩", "😢", "🚽", "🤡", "😭", "🧻", "🐌", "🥲", "💩"];
 
 const LATE_TITLES = ["TROP TARD !", "RATÉ, DE PEU…", "VISIONNAIRE (EN RETARD)", "LOSER POSTHUME"];
 
@@ -245,7 +245,14 @@ const NOBODY = "Personne ne l'avait celui-ci.";
  * Who died and when (fixed at the top), then Wikipedia's first paragraph and who had the
  * person, which scroll when they do not fit.
  */
-function Notice(props: { news: DeathNews; meId: number; onClose(): void }) {
+export function Notice(props: {
+  news: DeathNews;
+  meId: number;
+  onClose(): void;
+  /** In the year's review: the button goes on, and where we are in the series. */
+  buttonLabel?: string;
+  progress?: string;
+}) {
   const { news, meId } = props;
   const [photo, setPhoto] = useState(news.wikiImage);
   const nobody = news.winners.length + news.early.length + news.late.length === 0;
@@ -335,8 +342,9 @@ function Notice(props: { news: DeathNews; meId: number; onClose(): void }) {
           {news.announcedBy && <p class="hint signed">Signalé par {news.announcedBy}.</p>}
         </div>
 
+        {props.progress && <p class="hint progress">{props.progress}</p>}
         <button class="primary" onClick={props.onClose}>
-          Paix à son âme 🕊️
+          {props.buttonLabel ?? "Paix à son âme 🕊️"}
         </button>
       </div>
     </div>

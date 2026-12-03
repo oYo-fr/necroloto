@@ -1,14 +1,14 @@
 import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { verifyInitData } from "../src/worker/auth.js";
-import { sendCountdown } from "../src/worker/countdown.js";
+import { sendCountdown, sendNewYear } from "../src/worker/countdown.js";
 import { checkDeaths } from "../src/worker/cron.js";
 import type { Deps, LinkButton } from "../src/worker/deps.js";
 import type { Env } from "../src/worker/env.js";
 import { setAnnounceThread } from "../src/worker/db.js";
 import { formatDate, yearsText } from "../src/worker/messages.js";
 import { createApp } from "../src/worker/index.js";
-import type { GameResponse, WikiPerson } from "../src/shared/api.js";
+import type { GameResponse, RetroView, WikiPerson } from "../src/shared/api.js";
 import { claimDate, firstParagraph, lookupWikipediaMany, parseWikipediaUrl } from "../src/worker/wikidata.js";
 import { createTestD1 } from "./helpers/d1.js";
 
@@ -527,7 +527,7 @@ describe("worker", () => {
 
     now = new Date("2026-12-31T23:00:05Z"); // January 1st
     expect(await sendCountdown(env, deps)).toBe(1);
-    expect(sent[1]!.text).toContain("bienvenue dans le Nécroloto 2027");
+    expect(sent[1]!.text).toContain("🎉 Bienvenue dans le Nécroloto 2027 !");
     expect(sent[1]!.text).toContain("Il vous reste 15 jours pour dépenser vos 💀 ou les redistribuer !");
 
     await setAnnounceThread(env.DB, CHAT_ID, 42);
@@ -544,6 +544,59 @@ describe("worker", () => {
 
     now = new Date("2027-01-15T23:00:05Z"); // January 16th: bets are frozen
     expect(await sendCountdown(env, deps)).toBe(0);
+  });
+
+  it("wishes a happy new year at the end of December 31st, then reviews the year with each player", async () => {
+    // 2026: player 1 wins on Doyenne, player 2 on Cadet; player 3 bets on nobody who dies.
+    now = new Date("2026-01-05T12:00:00Z");
+    const doyenne = await personWithBets(2026, "Doyenne", { 1: 3 });
+    await addPerson(1, "Cadet", "1950-06-01", undefined, 2026);
+    await addPerson(1, "Vivant", "1960-06-01", undefined, 2026);
+    const cadet = (await call(1, "GET", "/games/2026")).json.people.find((p) => p.name === "Cadet")!.id;
+    await env.DB.prepare("UPDATE people SET wikidata_id = 'Q5', wiki_url = 'https://fr.wikipedia.org/wiki/Cadet' WHERE id = ?1").bind(cadet).run();
+    await call(2, "PUT", `/games/2026/bets/${cadet}`, { stake: 2 });
+    const vivant = (await call(1, "GET", "/games/2026")).json.people.find((p) => p.name === "Vivant")!.id;
+    await call(3, "PUT", `/games/2026/bets/${vivant}`, { stake: 4 });
+    now = new Date("2026-06-10T12:00:00Z");
+    wikidataDeaths.set("Q1", "2026-06-02");
+    wikidataDeaths.set("Q5", "2026-03-01");
+    await checkDeaths(env, deps);
+    sent = [];
+
+    // December 31st, before 23:59: no review yet.
+    now = new Date("2026-12-31T22:00:00Z");
+    expect((await call(1, "GET", "/games/2026")).json.me.unseenRetro).toBeNull();
+    expect((await call(1, "GET", "/games/2026/retro")).json.error).toBe("year_unavailable");
+
+    // 23:59:59 in Paris.
+    now = new Date("2026-12-31T22:59:59Z");
+    expect(await sendNewYear(env, deps)).toBe(1);
+    expect(sent[0]!.text).toBe("Bonne année !\n<i>Profitez-en, car certains n'ont pas cette chance...</i>");
+    expect(sent[0]!.button).toEqual({ text: "Voir le bilan 2026", url: `https://t.me/test_bot/app?startapp=${CHAT_ID}` });
+    expect((await call(1, "GET", "/games/2026")).json.me.unseenRetro).toBe(2026);
+
+    now = new Date("2027-01-02T10:00:00Z");
+    const retro = (await call(1, "GET", "/games/2026/retro")).json as unknown as RetroView;
+    expect(retro.found.map((n) => n.name)).toEqual(["Doyenne"]);
+    expect(retro.found[0]).toMatchObject({ wikiIntro: "Intro de Doyenne.", winners: [{ playerId: 1 }] });
+    expect(retro.missed.map((n) => n.name)).toEqual(["Cadet"]);
+    expect(retro.myRank?.of).toBe(3);
+
+    // Seen once; players of 2026 only.
+    await call(1, "POST", "/games/2026/retro/seen");
+    expect((await call(1, "GET", "/games/2027")).json.me.unseenRetro).toBeNull();
+    expect((await call(2, "GET", "/games/2027")).json.me.unseenRetro).toBe(2026);
+    members.add(4); // a member who did not play 2026
+    expect((await call(4, "GET", "/games/2027")).json.me.unseenRetro).toBeNull();
+    // Player 3 found nothing: both deaths were missed.
+    expect((await call(3, "GET", "/games/2027")).json.me.unseenRetro).toBe(2026);
+    const nothing = (await call(3, "GET", "/games/2026/retro")).json as unknown as RetroView;
+    expect(nothing).toMatchObject({ found: [], myGains: 0, myRank: { rank: 3, of: 3 } });
+    expect(nothing.missed.map((n) => n.name)).toEqual(["Cadet", "Doyenne"]);
+
+    // Not on another day.
+    now = new Date("2026-12-30T22:59:59Z");
+    expect(await sendNewYear(env, deps)).toBe(0);
   });
 
   it("rejects webhook calls without the secret token", async () => {

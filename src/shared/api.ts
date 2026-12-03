@@ -110,7 +110,13 @@ export interface GameResponse extends GameState {
    * `unseenDeaths`: recent deaths, of any year, the caller has not seen announced in the
    * Mini App yet, oldest death first.
    */
-  me: { id: number; isPlayer: boolean; unseenDeaths: DeathNews[] };
+  me: {
+    id: number;
+    isPlayer: boolean;
+    unseenDeaths: DeathNews[];
+    /** In January, the finished year whose review the caller (a player of it) has not seen. */
+    unseenRetro: number | null;
+  };
 }
 
 /**
@@ -118,6 +124,19 @@ export interface GameResponse extends GameState {
  * them ("C'est moi"), which gives them that member's Telegram id.
  */
 export const isImportedPlayer = (playerId: number) => playerId < 0;
+
+/** Review of a finished game, for one player: the Mini App shows it as a series of windows. */
+export interface RetroView {
+  year: number;
+  /** Deaths the player won on, by death date. */
+  found: DeathNews[];
+  /** Deaths others won on but not the player, by death date. */
+  missed: DeathNews[];
+  /** The player's gains and place, and the final ranking. */
+  myGains: number;
+  myRank: { rank: number; of: number } | null;
+  ranking: { playerId: number; name: string; gains: number }[];
+}
 
 export interface GamesResponse {
   /** Years the Mini App can show, newest first. */

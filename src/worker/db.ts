@@ -91,6 +91,11 @@ export async function listChatGames(db: D1Database, chatId: number): Promise<Gam
   return results;
 }
 
+export async function listGamesOfYear(db: D1Database, year: number): Promise<GameRow[]> {
+  const { results } = await db.prepare("SELECT * FROM games WHERE year = ?1").bind(year).all<GameRow>();
+  return results;
+}
+
 /** Groups that play: they have at least one game. */
 export async function listChats(db: D1Database): Promise<number[]> {
   const { results } = await db.prepare("SELECT DISTINCT chat_id FROM games").all<{ chat_id: number }>();
@@ -468,4 +473,27 @@ export async function claimRun(db: D1Database, name: string, nowMs: number, minG
     .bind(name, nowMs, minGapMs)
     .first<{ at: number }>();
   return row !== null;
+}
+
+// --- Reviews of finished games ---------------------------------------------
+
+export async function hasSeenRetro(db: D1Database, gameId: number, userId: number): Promise<boolean> {
+  const row = await db
+    .prepare("SELECT 1 AS seen FROM retro_seen WHERE game_id = ?1 AND user_id = ?2")
+    .bind(gameId, userId)
+    .first<{ seen: number }>();
+  return row !== null;
+}
+
+export async function markRetroSeen(db: D1Database, gameId: number, userId: number) {
+  await db
+    .prepare("INSERT OR IGNORE INTO retro_seen (game_id, user_id) VALUES (?1, ?2)")
+    .bind(gameId, userId)
+    .run();
+}
+
+/** Announcements of a group's deaths, by Wikidata id: their Wikipedia intro and picture. */
+export async function listChatDeathNews(db: D1Database, chatId: number): Promise<DeathNewsRow[]> {
+  const { results } = await db.prepare("SELECT * FROM death_news WHERE chat_id = ?1").bind(chatId).all<DeathNewsRow>();
+  return results;
 }

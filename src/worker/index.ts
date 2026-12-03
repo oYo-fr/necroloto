@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { webhookCallback } from "grammy";
 import { createApi } from "./api.js";
 import { createBot } from "./bot.js";
-import { sendCountdown } from "./countdown.js";
+import { sendCountdown, sendNewYear } from "./countdown.js";
 import { checkDeaths } from "./cron.js";
 import { liveDeps, type Deps } from "./deps.js";
 import type { Env } from "./env.js";
@@ -31,15 +31,25 @@ export function createApp(deps: Deps) {
   return app;
 }
 
-/** Must match wrangler.toml: 23:00 UTC is midnight in Paris in January (UTC+1). */
+/** Must match wrangler.toml: 23:00 UTC is midnight in Paris in winter (UTC+1). */
 const COUNTDOWN_CRON = "0 23 * * *";
+/** Must match wrangler.toml: 22:59 UTC on December 31st is 23:59 in Paris. */
+const NEW_YEAR_CRON = "59 22 31 12 *";
 
 const app = createApp(liveDeps);
 
 export default {
   fetch: app.fetch,
   scheduled(controller, env, ctx) {
-    if (controller.cron === COUNTDOWN_CRON) {
+    if (controller.cron === NEW_YEAR_CRON) {
+      // Cron triggers fire on the minute: wait for 23:59:59.
+      const wait = Math.max(0, 59_000 - (Date.now() % 60_000));
+      ctx.waitUntil(
+        new Promise((resolve) => setTimeout(resolve, wait))
+          .then(() => sendNewYear(env, liveDeps))
+          .then((n) => console.log(`New year wished to ${n} chats`)),
+      );
+    } else if (controller.cron === COUNTDOWN_CRON) {
       ctx.waitUntil(sendCountdown(env, liveDeps).then((n) => console.log(`Countdown sent to ${n} chats`)));
     } else {
       ctx.waitUntil(checkDeaths(env, liveDeps).then((n) => console.log(`Deaths recorded: ${n}`)));

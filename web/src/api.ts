@@ -1,4 +1,4 @@
-import type { ApiErrorCode, GameResponse, GamesResponse, WikiPerson } from "../../src/shared/api";
+import type { ApiErrorCode, GameResponse, GamesResponse, RetroView, WikiPerson } from "../../src/shared/api";
 import { tg } from "./telegram";
 
 export class ApiError extends Error {
@@ -45,6 +45,8 @@ export function gameApi(year: number) {
     editPerson: (id: number, form: PersonForm) => request<GameResponse>("PATCH", `${base}/people/${id}`, form),
     setBet: (personId: number, stake: number) => request<GameResponse>("PUT", `${base}/bets/${personId}`, { stake }),
     claim: (playerId: number) => request<GameResponse>("POST", `${base}/players/${playerId}/claim`),
+    retro: () => request<RetroView>("GET", `${base}/retro`),
+    markRetroSeen: () => request<{ ok: true }>("POST", `${base}/retro/seen`),
     markDeathsSeen: (newsIds: number[]) => request<{ ok: true }>("POST", `${base}/deaths/seen`, { newsIds }),
     announceDeath: (wikiUrl: string) => request<GameResponse>("POST", `${base}/deaths`, { wikiUrl }),
   };

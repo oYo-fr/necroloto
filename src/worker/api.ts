@@ -2,12 +2,15 @@ import { Hono, type Context } from "hono";
 import {
   canAddPerson,
   canEditPerson,
+  canReview,
   canSetBet,
+  clockIn,
+  retroYear,
   todayIn,
   type IsoDate,
   type RuleCheck,
 } from "../engine/index.js";
-import type { ApiErrorCode, DeathNews, GameResponse, GamesResponse } from "../shared/api.js";
+import type { ApiErrorCode, DeathNews, GameResponse, GamesResponse, RetroView } from "../shared/api.js";
 import { isImportedPlayer } from "../shared/api.js";
 import { displayName, verifyInitData, type TelegramUser } from "./auth.js";
 import * as db from "./db.js";
@@ -156,7 +159,16 @@ export function createApi(deps: Deps) {
       const won = (JSON.parse(row.winners_json) as { playerId: number }[]).some((w) => w.playerId === c.var.user.id);
       unseenDeaths.push(toDeathNews(row, won && row.game_id !== null ? await rankIn(c, row.game_id) : null));
     }
-    return { ...state, me: { id: c.var.user.id, isPlayer, unseenDeaths } };
+    return { ...state, me: { id: c.var.user.id, isPlayer, unseenDeaths, unseenRetro: await unseenRetro(c) } };
+  }
+
+  /** From December 31st 23:59 to January 31st, the game just over, if the caller played it and has not seen its review. */
+  async function unseenRetro(c: Context<AppEnv>): Promise<number | null> {
+    const year = retroYear(c.var.today, clockIn(c.env.TIME_ZONE, deps.now()));
+    if (year === null) return null;
+    const last = await db.findGame(c.env.DB, c.var.chatId, year);
+    if (!last || !(await db.isPlayer(c.env.DB, last.id, c.var.user.id))) return null;
+    return (await db.hasSeenRetro(c.env.DB, last.id, c.var.user.id)) ? null : last.year;
   }
 
   /** The caller's place in a game's ranking (ties share a place). */
@@ -312,6 +324,81 @@ export function createApi(deps: Deps) {
     };
     await recordDeath(c.env, deps, chatId, facts, alive, c.var.today, displayName(c.var.user));
     return c.json(await gameState(c));
+  });
+
+  /**
+   * Review of a finished game for the caller: the deaths they won on, those they missed but
+   * others had, and the final ranking. Wikipedia intros come from the announcements, or are
+   * looked up for deaths recorded before announcements existed.
+   */
+  game.get("/retro", async (c) => {
+    const g = c.var.game;
+    if (!canReview(g.year, c.var.today, clockIn(c.env.TIME_ZONE, deps.now()))) return fail(c, "year_unavailable", 404);
+    const [people, bets, players, news] = await Promise.all([
+      db.listPeople(c.env.DB, g.id),
+      db.listBets(c.env.DB, g.id),
+      db.listPlayers(c.env.DB, g.id),
+      db.listChatDeathNews(c.env.DB, c.var.chatId),
+    ]);
+    const state = buildGameState(g, people, bets, players, c.var.today);
+    const rows = new Map(people.map((p) => [p.id, p]));
+    const newsOf = new Map(news.map((n) => [n.wikidata_id, n]));
+    const dead = state.people
+      .filter((p) => p.deadInGame)
+      .sort((a, b) => a.deathDate!.localeCompare(b.deathDate!) || a.name.localeCompare(b.name));
+
+    // Intros missing from the announcements, in one batch.
+    const intros = new Map<string, string | null>();
+    const lookup = dead
+      .map((p) => rows.get(p.id)!)
+      .filter((r) => r.wiki_url && !(r.wikidata_id && newsOf.get(r.wikidata_id)?.wiki_intro));
+    if (lookup.length > 0) {
+      const found = await deps.fetchSummaries(lookup.map((r) => r.wiki_url!)).catch(() => new Map());
+      for (const r of lookup) intros.set(r.wiki_url!, found.get(r.wiki_url!)?.intro ?? null);
+    }
+
+    const me = c.var.user.id;
+    const views: DeathNews[] = dead.map((p) => {
+      const row = rows.get(p.id)!;
+      const n = row.wikidata_id ? newsOf.get(row.wikidata_id) : undefined;
+      return {
+        id: p.id,
+        name: p.name,
+        birthDate: p.birthDate,
+        deathDate: p.deathDate!,
+        age: p.age,
+        wikiUrl: p.wikiUrl,
+        wikiIntro: n?.wiki_intro ?? (p.wikiUrl ? (intros.get(p.wikiUrl) ?? null) : null),
+        wikiImage: p.wikiImage ?? n?.wiki_image ?? null,
+        year: g.year,
+        provisional: false,
+        winners: state.bets
+          .filter((b) => b.personId === p.id && b.gain > 0)
+          .sort((a, b) => b.gain - a.gain)
+          .map((b) => ({ playerId: b.playerId, name: b.playerName, gain: b.gain, stake: b.stake, years: [g.year] })),
+        early: [],
+        late: [],
+        announcedBy: null,
+        myRank: null,
+      };
+    });
+    const mine = state.ranking.find((p) => p.playerId === me);
+    const retro: RetroView = {
+      year: g.year,
+      found: views.filter((v) => v.winners.some((w) => w.playerId === me)),
+      missed: views.filter((v) => v.winners.length > 0 && !v.winners.some((w) => w.playerId === me)),
+      myGains: mine?.gains ?? 0,
+      myRank: mine
+        ? { rank: state.ranking.filter((p) => p.gains > mine.gains).length + 1, of: state.ranking.length }
+        : null,
+      ranking: state.ranking.map((p) => ({ playerId: p.playerId, name: p.name, gains: p.gains })),
+    };
+    return c.json(retro);
+  });
+
+  game.post("/retro/seen", async (c) => {
+    await db.markRetroSeen(c.env.DB, c.var.game.id, c.var.user.id);
+    return c.json({ ok: true });
   });
 
   /** The caller has seen these deaths announced: the Mini App will not show them again. */

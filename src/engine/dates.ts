@@ -48,6 +48,27 @@ export function betDaysLeft(config: GameConfig, today: IsoDate): number | null {
   return parse(refDate(config))[2] - parse(today)[2] + 1;
 }
 
+/** Time of day as `HH:MM` in the given IANA time zone. */
+export function clockIn(timeZone: string, now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
+}
+
+/**
+ * Year whose review players are invited to: from December 31st at 23:59 (when the bot wishes
+ * a happy new year) to the end of January. Null the rest of the year.
+ */
+export function retroYear(today: IsoDate, clock: string): number | null {
+  const year = Number(today.slice(0, 4));
+  if (today.slice(5) === "12-31" && clock >= "23:59") return year;
+  if (today.slice(5, 7) === "01") return year - 1;
+  return null;
+}
+
+/** A game can be reviewed once it is over, or from December 31st at 23:59. */
+export function canReview(gameYear: number, today: IsoDate, clock: string): boolean {
+  return gameYear < Number(today.slice(0, 4)) || retroYear(today, clock) === gameYear;
+}
+
 /** Today's date as `YYYY-MM-DD` in the given IANA time zone. */
 export function todayIn(timeZone: string, now: Date = new Date()): IsoDate {
   // en-CA formats dates as YYYY-MM-DD.

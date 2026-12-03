@@ -5,7 +5,13 @@ import { api, errorMessage } from "./api";
  * Opened by the « Paramètres » entry of Telegram's ⋮ menu. Its refresh button runs the
  * death check now (deaths, Wikidata ids, pictures), then `onChecked` reloads the game.
  */
-export function SettingsDialog(props: { onChecked(): Promise<void>; onClose(): void }) {
+export function SettingsDialog(props: {
+  onChecked(): Promise<void>;
+  /** Finished games, newest first, whose review can be watched again. */
+  reviewYears: number[];
+  onReview(year: number): void;
+  onClose(): void;
+}) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
 
@@ -44,6 +50,18 @@ export function SettingsDialog(props: { onChecked(): Promise<void>; onClose(): v
           {busy ? "Vérification…" : "🔄 Vérifier maintenant"}
         </button>
         {result && <p class="settings-result">{result}</p>}
+        {props.reviewYears.length > 0 && (
+          <div class="settings-reviews">
+            <p class="hint">Revoir le bilan d'une année :</p>
+            <div class="row center">
+              {props.reviewYears.map((y) => (
+                <button key={y} class="chip" onClick={() => props.onReview(y)}>
+                  📼 {y}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <button class="link close" onClick={props.onClose}>
           Fermer
         </button>

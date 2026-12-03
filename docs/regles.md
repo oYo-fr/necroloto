@@ -83,8 +83,18 @@ l'avait l'année d'avant ou d'après), puis le résumé commun.
 
 - 1er décembre, minuit (heure de Paris) : « Les paris sont ouverts ! 💀 À votre avis, qui
   partira en … ? »
+- 31 décembre, 23:59:59 : « Bonne année ! Profitez-en, car certains n'ont pas cette chance... »,
+  aux groupes qui ont joué l'année qui se termine, avec un bouton vers le bilan de l'année.
 - Du 1er au 15 janvier, minuit : compte à rebours des jours qui restent pour parier ; le message
   du 1er janvier souhaite en plus la bienvenue.
+
+## Bilan de l'année
+
+À partir du 31 décembre à 23:59 et jusqu'au 31 janvier, chaque joueur de la partie qui se
+termine voit une fois son bilan en ouvrant la Mini App : les People qui lui ont rapporté des 👼
+(ou une fenêtre moqueuse s'il n'a rien trouvé), un par un dans l'ordre des décès ; ceux qu'il a
+ratés mais que d'autres avaient ; puis son score final et le classement. Le bilan des années
+terminées peut être revu depuis la fenêtre « Paramètres » (menu ⋮ de la Mini App).
 
 ## Parties importées
 

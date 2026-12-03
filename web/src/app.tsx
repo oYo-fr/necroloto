@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { GameResponse, GamesResponse } from "../../src/shared/api";
+import type { GameResponse, GamesResponse, RetroView } from "../../src/shared/api";
 import { api, errorMessage, gameApi, type GameApi } from "./api";
 import { AnnounceDeathButton } from "./announce-death";
+import { RetroSequence } from "./retro";
 import { SettingsDialog } from "./settings";
 import { YearPicker } from "./year-picker";
 import { DeathPopup, deathSteps, type DeathStep } from "./death-popups";
@@ -82,6 +83,26 @@ export function App() {
     if (step?.kind === "common") game?.markDeathsSeen([step.news.id]).catch(() => {});
   }
 
+  // In January, the review of the year just over, once, after any death announcement.
+  const [retro, setRetro] = useState<RetroView | null>(null);
+  const retroAsked = useRef(false);
+  useEffect(() => {
+    const year = state?.me.unseenRetro;
+    if (!year || retroAsked.current) return;
+    retroAsked.current = true;
+    gameApi(year).retro().then(setRetro, () => {});
+  }, [state]);
+
+  function showRetro(year: number) {
+    setSettings(false);
+    gameApi(year).retro().then(setRetro, (err) => setError(errorMessage(err)));
+  }
+
+  function retroDone() {
+    if (retro) gameApi(retro.year).markRetroSeen().catch(() => {});
+    setRetro(null);
+  }
+
   // The « Paramètres » entry of Telegram's ⋮ menu opens the settings window.
   const [settings, setSettings] = useState(false);
   useEffect(() => {
@@ -116,7 +137,7 @@ export function App() {
     swipe.current = null;
     // Not over a window, a form field, or a horizontally scrolling element.
     const target = e.target as HTMLElement;
-    if (!start || popups.length > 0 || target.closest(".popup-overlay, .zoom, input, textarea, .year-picker")) return;
+    if (!start || popups.length > 0 || retro || target.closest(".popup-overlay, .zoom, input, textarea, .year-picker")) return;
     const t = e.changedTouches[0]!;
     const dx = t.clientX - start.x;
     const dy = t.clientY - start.y;
@@ -181,6 +202,7 @@ export function App() {
         </>
       )}
       {state && <AnnounceDeathButton actions={actions} />}
+      {state && !popups[0] && retro && <RetroSequence retro={retro} meId={state.me.id} onDone={retroDone} />}
       {state && popups[0] && (
         <DeathPopup
           key={`${popups[0].kind}-${popups[0].news.id}`}
@@ -190,7 +212,12 @@ export function App() {
         />
       )}
       {settings && game && (
-        <SettingsDialog onChecked={async () => setState(await game.load())} onClose={() => setSettings(false)} />
+        <SettingsDialog
+          onChecked={async () => setState(await game.load())}
+          reviewYears={games.years.filter((y) => y < games.currentYear)}
+          onReview={showRetro}
+          onClose={() => setSettings(false)}
+        />
       )}
       {error && (
         <div class="toast" role="alert" onClick={() => setError(null)}>
