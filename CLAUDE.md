@@ -25,6 +25,8 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   associés directement aux comptes Telegram, dates de décès reprises de Wikidata pour que le cron
   n'annonce rien. À l'époque on pouvait remiser les jetons gagnés en cours d'année : les mises
   y dépassent 20 💀 et peuvent être décimales (4,5).
+- Partie 2023 importée de la même façon : on ne pouvait mettre qu'un jeton par People, compté
+  comme 2 💀 par pari (10 paris par joueur).
 - Interface : Mini App Telegram avec onglets (People, Mes paris, Stats et classement),
   plus des commandes de bot dans le groupe.
 - Langage : TypeScript.
