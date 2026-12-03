@@ -103,7 +103,7 @@ export async function recordDeath(
     recorded_at: deps.now().getTime(),
   });
   const button = { text: "🕯️ Voir dans le Nécroloto", url: miniAppUrl(env, chatId, news.id) };
-  await announce(env, deps, chatId, deathNewsText(toDeathNews(news, null)), button).catch((err) =>
+  await announce(env, deps, chatId, deathNewsText(toDeathNews(news, null)), button, news.wiki_image ?? undefined).catch((err) =>
     console.error(`Could not announce the death of ${facts.name} in chat ${chatId}`, err),
   );
   return news;

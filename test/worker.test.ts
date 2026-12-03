@@ -144,7 +144,7 @@ describe("worker", () => {
   let members: Set<number>;
   /** Death dates Wikidata knows, by id: the periodic check and the candle button read them. */
   let wikidataDeaths: Map<string, string>;
-  let sent: { chatId: number; text: string; threadId?: number; button?: LinkButton }[];
+  let sent: { chatId: number; text: string; threadId?: number; button?: LinkButton; image?: string }[];
   const wiki: Record<string, WikiPerson> = {
     Doyenne: { wikidataId: "Q1", name: "Doyenne", birthDate: "1930-03-01", deathDate: null },
     Deja_morte: { wikidataId: "Q9", name: "Déjà morte", birthDate: "1930-03-01", deathDate: "2026-12-01" },
@@ -171,7 +171,7 @@ describe("worker", () => {
         .filter(([, p]) => p.name!.toLowerCase().includes(query.toLowerCase()))
         .map(([page, p]) => ({ url: `https://fr.wikipedia.org/wiki/${page}`, title: p.name!, description: null, image: null })),
     fetchDeathDates: async (ids) => new Map([...wikidataDeaths].filter(([id]) => ids.includes(id))),
-    sendMessage: async (_token, chatId, text, threadId, button) => void sent.push({ chatId, text, threadId, button }),
+    sendMessage: async (_token, chatId, text, threadId, button, image) => void sent.push({ chatId, text, threadId, button, image }),
   };
   const app = createApp(deps);
 
@@ -518,6 +518,7 @@ describe("worker", () => {
         "Signalé par Joueur 1.",
       ].join("\n"),
     );
+    expect(sent[0]!.image).toBe("https://fr.wikipedia.org/wiki/Hors_liste.jpg");
     expect(json.me.unseenDeaths).toMatchObject([
       { name: "Hors Liste", wikiImage: "https://fr.wikipedia.org/wiki/Hors_liste.jpg", announcedBy: "Joueur 1" },
     ]);

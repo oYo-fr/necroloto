@@ -21,8 +21,11 @@ export interface Deps {
   searchWikipedia(query: string): Promise<WikiCandidate[]>;
   /** First paragraph and picture of Wikipedia articles, by link. */
   fetchSummaries(urls: string[]): Promise<Map<string, WikiSummary>>;
-  /** Sends to a forum topic when threadId is given, else to the General topic. */
-  sendMessage(botToken: string, chatId: number, text: string, threadId?: number, button?: LinkButton): Promise<void>;
+  /**
+   * Sends to a forum topic when threadId is given, else to the General topic. With an image
+   * link, Telegram shows that picture as a small preview beside the text.
+   */
+  sendMessage(botToken: string, chatId: number, text: string, threadId?: number, button?: LinkButton, image?: string): Promise<void>;
 }
 
 export const liveDeps: Deps = {
@@ -34,7 +37,7 @@ export const liveDeps: Deps = {
   fetchDeathDates: (ids) => fetchDeathDates(ids),
   fetchSummaries: (urls) => fetchSummaries(urls),
   searchWikipedia: (query) => searchWikipedia(query),
-  async sendMessage(botToken, chatId, text, threadId, button) {
+  async sendMessage(botToken, chatId, text, threadId, button, image) {
     const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -43,8 +46,10 @@ export const liveDeps: Deps = {
         message_thread_id: threadId,
         text,
         parse_mode: "HTML",
-        // The message already quotes Wikipedia: no preview card under it.
-        link_preview_options: { is_disabled: true },
+        // The message already quotes Wikipedia: no preview card, except the picture if given.
+        link_preview_options: image
+          ? { url: image, prefer_small_media: true, show_above_text: false }
+          : { is_disabled: true },
         reply_markup: button && { inline_keyboard: [[button]] },
       }),
     });
