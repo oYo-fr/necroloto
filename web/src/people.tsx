@@ -8,13 +8,24 @@ import { Avatar } from "./avatar";
 import { openLink } from "./telegram";
 
 type Sort = "name" | "score" | "bets";
+/** Only the People alive, or only the dead; null for all. */
+type Filter = "alive" | "dead" | null;
+
+const FILTERS: [Exclude<Filter, null>, string, string][] = [
+  ["alive", "💓", "Seulement les vivants"],
+  ["dead", "🪦", "Seulement les morts"],
+];
 
 export function PeopleTab({ state, actions }: { state: GameResponse; actions: Actions }) {
   const [adding, setAdding] = useState(false);
   const [sort, setSort] = useState<Sort>("name");
+  const [filter, setFilter] = useState<Filter>(null);
   const open = state.game.open;
 
-  const people = [...state.people].sort((a, b) =>
+  // Pressing the active filter shows everybody again; the other one replaces it.
+  const toggle = (f: Exclude<Filter, null>) => setFilter(filter === f ? null : f);
+  const shown = state.people.filter((p) => filter === null || (filter === "dead") === (p.deathDate !== null));
+  const people = shown.sort((a, b) =>
     sort === "score"
       ? b.necroScore - a.necroScore
       : sort === "bets"
@@ -43,7 +54,7 @@ export function PeopleTab({ state, actions }: { state: GameResponse; actions: Ac
           </button>
         ))}
 
-      {people.length > 0 && (
+      {state.people.length > 0 && (
         <div class="sort">
           Trier :
           {(
@@ -57,10 +68,27 @@ export function PeopleTab({ state, actions }: { state: GameResponse; actions: Ac
               {label}
             </button>
           ))}
+          <span class="filters">
+            {FILTERS.map(([id, emoji, label]) => (
+              <button
+                key={id}
+                class={filter === id ? "chip filter active" : "chip filter"}
+                aria-pressed={filter === id}
+                aria-label={label}
+                title={label}
+                onClick={() => toggle(id)}
+              >
+                {emoji}
+              </button>
+            ))}
+          </span>
         </div>
       )}
 
-      {people.length === 0 && (
+      {state.people.length > 0 && people.length === 0 && (
+        <p class="empty">{filter === "dead" ? "Aucun mort pour l'instant." : "Plus aucun vivant !"}</p>
+      )}
+      {state.people.length === 0 && (
         <p class="empty">
           {open ? "Aucun People pour l'instant : ajoutez le premier !" : "Aucun People dans cette partie."}
         </p>

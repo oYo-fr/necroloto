@@ -217,6 +217,7 @@ button:disabled {
 
 .sort {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   margin: 8px 0;
@@ -900,6 +901,7 @@ button:disabled {
 
 .pager {
   overflow: hidden;
+  overflow: clip; /* unlike hidden, cannot be scrolled sideways by focus or scrollIntoView */
   touch-action: pan-y; /* vertical scrolling stays the browser's; horizontal drags move the pages */
   transition: height 0.2s ease;
 }
@@ -1063,4 +1065,27 @@ button:disabled {
   width: 100%;
   height: 100%;
   font-size: 48px;
+}
+.filters {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.chip.filter {
+  padding: 4px 9px;
+  font-size: 16px;
+  line-height: 1.2;
+}
+/* Small phones: sorting and filters still fit on one line. */
+@media (max-width: 380px) {
+  .sort {
+    gap: 4px;
+  }
+  .sort .chip {
+    padding: 4px 8px;
+  }
+  .chip.filter {
+    padding: 3px 7px;
+    font-size: 15px;
+  }
 }
