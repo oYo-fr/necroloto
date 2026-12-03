@@ -24,10 +24,16 @@ export interface Actions {
 const YEAR_KEY = "necroloto.year";
 
 /** Under the title, for a year other than the current one: what that game is. */
-function otherYearText(year: number, currentYear: number): string {
-  return year < currentYear
-    ? `Partie ${year} terminée.`
-    : `Partie ${year} en préparation : ajoutez des People et pariez jusqu'au 15 janvier ${year} inclus.`;
+function OtherYearText(props: { year: number; currentYear: number }) {
+  const { year } = props;
+  if (year < props.currentYear) {
+    return (
+      <>
+        Partie {year} terminée. <i>Le passé, c'est le passé...</i>
+      </>
+    );
+  }
+  return <>Partie {year} en préparation : ajoutez des People et pariez jusqu'au 15 janvier {year} inclus.</>;
 }
 
 const TABS: [Tab, string][] = [
@@ -177,7 +183,7 @@ export function App() {
           <YearPicker years={games.years} year={year!} currentYear={games.currentYear} onChange={setYear} />
         </div>
         {state && state.game.year !== games.currentYear && (
-          <p class={`phase phase-${state.game.phase}`}>{otherYearText(state.game.year, games.currentYear)}</p>
+          <p class={`phase phase-${state.game.phase}`}><OtherYearText year={state.game.year} currentYear={games.currentYear} /></p>
         )}
       </header>
 
