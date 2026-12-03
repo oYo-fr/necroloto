@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { isImportedPlayer, type GameResponse } from "../../src/shared/api";
 import type { Actions } from "./app";
+import { PlayerAvatar } from "./avatar";
 import { ClaimBanner } from "./claim";
 import { fmtOdds, fmtPoints, plural } from "./format";
 
@@ -27,9 +28,11 @@ export function RankingTab({ state, actions }: { state: GameResponse; actions: A
         return (
           <article
             key={player.playerId}
-            class={player.playerId === state.me.id ? "card player me" : "card player"}
+            class={player.playerId === state.me.id ? "card person player me" : "card person player"}
             onClick={() => setOpen(expanded ? null : player.playerId)}
           >
+            <PlayerAvatar playerId={player.playerId} name={player.name} />
+            <div class="person-body">
             <div class="card-head">
               <h2>
                 <span class="rank">{medals[i] ?? `${i + 1}.`}</span> {player.name}
@@ -41,6 +44,7 @@ export function RankingTab({ state, actions }: { state: GameResponse; actions: A
               {plural(player.betCount, "pari", "paris")} · misé {player.stake} 💀 · mise moy.{" "}
               {fmtPoints(player.avgStake)} · NecroScore moy. {fmtPoints(player.avgNecroScore)}
             </p>
+            </div>
             {expanded && (
               <ul class="player-bets">
                 {bets.map((b) => {

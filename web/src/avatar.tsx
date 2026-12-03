@@ -1,4 +1,5 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
+import { playerPhoto } from "./api";
 
 /**
  * Wikimedia serves thumbnails at the width written in their URL (…/800px-File.jpg); the list
@@ -30,4 +31,15 @@ export function Avatar(props: { name: string; image: string | null; dead?: boole
       <img src={thumbnail(props.image, 120)} alt="" loading="lazy" onError={() => setFailed(true)} />
     </div>
   );
+}
+
+/** A player's Telegram photo in the same round frame; initials while it loads or if none. */
+export function PlayerAvatar(props: { playerId: number; name: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    playerPhoto(props.playerId).then((u) => live && setUrl(u));
+    return () => void (live = false);
+  }, [props.playerId]);
+  return <Avatar name={props.name} image={url} />;
 }
