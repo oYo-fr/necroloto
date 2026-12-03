@@ -7,7 +7,13 @@ import { fmtOdds, fmtPoints, plural } from "./format";
 
 const medals = ["🥇", "🥈", "🥉"];
 
-export function RankingTab({ state, actions }: { state: GameResponse; actions: Actions }) {
+export function RankingTab(props: {
+  state: GameResponse;
+  actions: Actions;
+  /** Opens the People list, with only the dead or without filter. */
+  onShowPeople(filter: "dead" | null): void;
+}) {
+  const { state, actions } = props;
   const [open, setOpen] = useState<number | null>(null);
   const people = new Map(state.people.map((p) => [p.id, p]));
   const deaths = state.people.filter((p) => p.deadInGame).length;
@@ -17,8 +23,8 @@ export function RankingTab({ state, actions }: { state: GameResponse; actions: A
       <ClaimBanner state={state} actions={actions} />
       <div class="stats">
         <Stat label="Joueurs" value={state.ranking.length} />
-        <Stat label="People" value={state.people.length} />
-        <Stat label="Décès" value={deaths} />
+        <Stat label="People" value={state.people.length} onClick={() => props.onShowPeople(null)} />
+        <Stat label="Décès" value={deaths} onClick={() => props.onShowPeople("dead")} />
       </div>
 
       {state.ranking.length === 0 && <p class="empty">Personne n'a encore parié.</p>}
@@ -70,11 +76,18 @@ export function RankingTab({ state, actions }: { state: GameResponse; actions: A
   );
 }
 
-function Stat(props: { label: string; value: number }) {
-  return (
-    <div class="stat">
+function Stat(props: { label: string; value: number; onClick?(): void }) {
+  const content = (
+    <>
       <span class="stat-value">{props.value}</span>
       <span class="stat-label">{props.label}</span>
-    </div>
+    </>
+  );
+  return props.onClick ? (
+    <button class="stat stat-button" onClick={props.onClick}>
+      {content}
+    </button>
+  ) : (
+    <div class="stat">{content}</div>
   );
 }

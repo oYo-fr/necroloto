@@ -10,22 +10,31 @@ import { PersonDialog } from "./person-dialog";
 
 type Sort = "name" | "score" | "bets";
 /** Only the People alive, or only the dead; null for all. */
-type Filter = "alive" | "dead" | null;
+export type Filter = "alive" | "dead" | null;
 
 const FILTERS: [Exclude<Filter, null>, string, string][] = [
   ["alive", "💓", "Seulement les vivants"],
   ["dead", "🪦", "Seulement les morts"],
 ];
 
-export function PeopleTab({ state, actions }: { state: GameResponse; actions: Actions }) {
+/** The filter is the app's: the ranking's figures open this list already filtered. */
+export function PeopleTab(props: {
+  state: GameResponse;
+  actions: Actions;
+  filter: Filter;
+  onFilter(filter: Filter): void;
+}) {
+  const { state, actions, filter } = props;
+  const setFilter = props.onFilter;
   const [adding, setAdding] = useState(false);
   const [sort, setSort] = useState<Sort>("name");
-  const [filter, setFilter] = useState<Filter>(null);
   const open = state.game.open;
 
   // Pressing the active filter shows everybody again; the other one replaces it.
   const toggle = (f: Exclude<Filter, null>) => setFilter(filter === f ? null : f);
-  const shown = state.people.filter((p) => filter === null || (filter === "dead") === (p.deathDate !== null));
+  // Dead: died during this game's year, as counted in the ranking (in a past game, someone
+  // who died later was still alive then).
+  const shown = state.people.filter((p) => filter === null || (filter === "dead") === p.deadInGame);
   const people = shown.sort((a, b) =>
     sort === "score"
       ? b.necroScore - a.necroScore

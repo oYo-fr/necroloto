@@ -9,7 +9,7 @@ import { SettingsDialog } from "./settings";
 import { YearPicker } from "./year-picker";
 import { DeathPopup, deathSteps, type DeathStep } from "./death-popups";
 import { MyBetsTab } from "./my-bets";
-import { PeopleTab } from "./people";
+import { PeopleTab, type Filter } from "./people";
 import { RankingTab } from "./ranking";
 import { haptic, tg } from "./telegram";
 
@@ -128,6 +128,12 @@ export function App() {
   // The tabs are pages side by side, which a horizontal swipe anywhere drags.
   const tabIndex = TABS.findIndex(([id]) => id === tab);
   const showTab = (next: Tab) => setTab(next);
+  const [peopleFilter, setPeopleFilter] = useState<Filter>(null);
+  /** From the ranking's figures: the People list, filtered or not. */
+  function showPeople(filter: Filter) {
+    setPeopleFilter(filter);
+    setTab("people");
+  }
   const pager = usePager(TABS.length, tabIndex, (i) => setTab(TABS[i]![0]), popups.length === 0 && !retro);
 
   if (fatal) return <div class="screen-message">{fatal}</div>;
@@ -197,7 +203,7 @@ export function App() {
                     </button>
                   )}
                 </div>
-                <RankingTab state={state} actions={actions} />
+                <RankingTab state={state} actions={actions} onShowPeople={showPeople} />
               </>
               <>
                 <h2 class="page-title">{title("charts")}</h2>
@@ -209,7 +215,7 @@ export function App() {
               </>
               <>
                 <h2 class="page-title">{title("people")}</h2>
-                <PeopleTab state={state} actions={actions} />
+                <PeopleTab state={state} actions={actions} filter={peopleFilter} onFilter={setPeopleFilter} />
               </>
             </Pages>
           </main>
