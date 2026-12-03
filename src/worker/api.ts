@@ -10,7 +10,7 @@ import {
   type IsoDate,
   type RuleCheck,
 } from "../engine/index.js";
-import type { ApiErrorCode, DeathNews, DeathPreview, GameResponse, GamesResponse, RetroView } from "../shared/api.js";
+import type { ApiErrorCode, DeathNews, NewsPlayer, DeathPreview, GameResponse, GamesResponse, RetroView } from "../shared/api.js";
 import { isImportedPlayer } from "../shared/api.js";
 import { displayName, verifyInitData, type TelegramUser } from "./auth.js";
 import * as db from "./db.js";
@@ -444,7 +444,7 @@ export function createApi(deps: Deps) {
     }
 
     const me = c.var.user.id;
-    const views: DeathNews[] = dead.map((p) => {
+    const view = (p: (typeof state.people)[number]): DeathNews => {
       const row = rows.get(p.id)!;
       const n = row.wikidata_id ? newsOf.get(row.wikidata_id) : undefined;
       return {
@@ -467,12 +467,27 @@ export function createApi(deps: Deps) {
         announcedBy: null,
         myRank: null,
       };
-    });
+    };
+    const views = dead.map(view);
+
+    // The caller's People who died after the game: « après l'heure, c'est plus l'heure ».
+    const end = `${g.year}-12-31`;
+    const late = state.people
+      .filter((p) => p.deathDate && p.deathDate > end && state.bets.some((b) => b.personId === p.id && b.playerId === me))
+      .sort((a, b) => a.deathDate!.localeCompare(b.deathDate!) || a.name.localeCompare(b.name))
+      .map((p): DeathNews => {
+        const row = rows.get(p.id)!;
+        const n = row.wikidata_id ? newsOf.get(row.wikidata_id) : undefined;
+        const announced = n && (JSON.parse(n.late_json) as NewsPlayer[]).find((l) => l.playerId === me);
+        const name = state.ranking.find((r) => r.playerId === me)?.name ?? "";
+        return { ...view(p), year: Number(p.deathDate!.slice(0, 4)), late: [announced ?? { playerId: me, name, gain: 0, stake: 0, years: [g.year] }] };
+      });
     const mine = state.ranking.find((p) => p.playerId === me);
     const retro: RetroView = {
       year: g.year,
       found: views.filter((v) => v.winners.some((w) => w.playerId === me)),
       missed: views.filter((v) => v.winners.length > 0 && !v.winners.some((w) => w.playerId === me)),
+      late,
       myGains: mine?.gains ?? 0,
       myRank: mine
         ? { rank: state.ranking.filter((p) => p.gains > mine.gains).length + 1, of: state.ranking.length }

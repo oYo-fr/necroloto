@@ -134,6 +134,8 @@ export interface RetroView {
   found: DeathNews[];
   /** Deaths others won on but not the player, by death date. */
   missed: DeathNews[];
+  /** The player's People who died after the game, by death date (one `late` entry: the player). */
+  late: DeathNews[];
   /** The player's gains and place, and the final ranking. */
   myGains: number;
   myRank: { rank: number; of: number } | null;

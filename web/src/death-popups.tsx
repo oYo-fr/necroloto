@@ -170,7 +170,7 @@ const LATE_JOKES = [
   "Il fallait y croire encore un peu. Mais non, toi tu as lâché l'affaire.",
 ];
 
-function LatePopup(props: { news: DeathNews; me: NewsPlayer; onClose(): void }) {
+export function LatePopup(props: { news: DeathNews; me: NewsPlayer; onClose(): void }) {
   const { news, me, onClose } = props;
   const [title, joke] = useMemo(() => [pick(LATE_TITLES), pick(LATE_JOKES)], [news.id]);
   useEffect(() => haptic("error"), []);

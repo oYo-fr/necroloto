@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { RetroView } from "../../src/shared/api";
-import { Notice, pick, Rain, SHAME_RAIN, useCountUp, WIN_RAIN } from "./death-popups";
+import { LatePopup, Notice, pick, Rain, SHAME_RAIN, useCountUp, WIN_RAIN } from "./death-popups";
 import { playerPhoto } from "./api";
 import { fmtPoints } from "./format";
 import { haptic } from "./telegram";
 
 type Step =
   | { kind: "found-intro" | "none" | "missed-intro" | "final" | "podium" }
-  | { kind: "found" | "missed"; index: number };
+  | { kind: "found" | "missed" | "late"; index: number };
 
 /**
  * The review of a finished game, window after window: the deaths the player won on (or a
- * mocking window if none), those they missed but others had, then the final score.
+ * mocking window if none), those they missed but others had, those of theirs who died in a
+ * later year (« après l'heure, c'est plus l'heure »), then the final score and the podium.
  */
 export function RetroSequence(props: { retro: RetroView; meId: number; onDone(): void }) {
   const { retro, meId } = props;
@@ -21,6 +22,7 @@ export function RetroSequence(props: { retro: RetroView; meId: number; onDone():
       ...retro.found.map((_, index) => ({ kind: "found" as const, index })),
       ...(retro.missed.length > 0 ? [{ kind: "missed-intro" as const }] : []),
       ...retro.missed.map((_, index) => ({ kind: "missed" as const, index })),
+      ...retro.late.map((_, index) => ({ kind: "late" as const, index })),
       { kind: "final" },
       { kind: "podium" },
     ],
@@ -37,6 +39,10 @@ export function RetroSequence(props: { retro: RetroView; meId: number; onDone():
       return <Nothing year={retro.year} onNext={next} />;
     case "missed-intro":
       return <MissedIntro retro={retro} onNext={next} />;
+    case "late": {
+      const news = retro.late[step.index]!;
+      return <LatePopup key={`late-${step.index}`} news={news} me={news.late[0]!} onClose={next} />;
+    }
     case "final":
       return <FinalScore retro={retro} meId={meId} onNext={next} />;
     case "podium":

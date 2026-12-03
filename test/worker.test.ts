@@ -648,6 +648,16 @@ describe("worker", () => {
     const nothing = (await call(3, "GET", "/games/2026/retro")).json as unknown as RetroView;
     expect(nothing).toMatchObject({ found: [], myGains: 0, myRank: { rank: 3, of: 3 } });
     expect(nothing.missed.map((n) => n.name)).toEqual(["Cadet", "Doyenne"]);
+    expect(nothing.late).toEqual([]);
+
+    // Vivant dies in 2027: too late for player 3, whose 2026 review now shows him.
+    now = new Date("2027-03-10T10:00:00Z");
+    await env.DB.prepare("UPDATE people SET wikidata_id = 'Q6', wiki_url = 'https://fr.wikipedia.org/wiki/Vivant' WHERE id = ?1").bind(vivant).run();
+    wikidataDeaths.set("Q6", "2027-03-01");
+    await checkDeaths(env, deps);
+    const late = (await call(3, "GET", "/games/2026/retro")).json as unknown as RetroView;
+    expect(late.late).toMatchObject([{ name: "Vivant", deathDate: "2027-03-01", late: [{ playerId: 3, years: [2026] }] }]);
+    expect((await call(1, "GET", "/games/2026/retro")).json.late).toEqual([]);
 
     // Not on another day.
     now = new Date("2026-12-30T22:59:59Z");
