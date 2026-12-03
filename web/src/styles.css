@@ -82,10 +82,10 @@ input {
   font-size: 18px;
   line-height: 1.1;
 }
-.tabs .year-picker {
+.tabs .dropdown {
   margin-left: auto;
 }
-.tabs .year-button {
+.tabs .dropdown-button {
   padding: 6px 10px 6px 14px;
 }
 
@@ -766,10 +766,10 @@ button:disabled {
 
 /* --- Year drop-down --------------------------------------------------------- */
 
-.year-picker {
+.dropdown {
   position: relative;
 }
-.year-button {
+.dropdown-button {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -790,16 +790,16 @@ button:disabled {
   transform: rotate(45deg);
   transition: transform 0.2s ease;
 }
-.year-button.open .chevron {
+.dropdown-button.open .chevron {
   margin-top: 3px;
   transform: rotate(-135deg);
 }
-.year-backdrop {
+.dropdown-backdrop {
   position: fixed;
   inset: 0;
   z-index: 18;
 }
-.year-menu {
+.dropdown-menu {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
@@ -817,7 +817,7 @@ button:disabled {
   transform-origin: top right;
   animation: menu-in 0.16s ease-out;
 }
-.year-option {
+.dropdown-option {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -831,18 +831,30 @@ button:disabled {
   font-weight: 600;
   text-align: left;
 }
-.year-option:active,
-.year-option.active {
+.dropdown-option:active,
+.dropdown-option.active {
   background: rgb(127 127 127 / 0.14);
 }
-.year-note {
+.dropdown-option span {
+  white-space: nowrap;
+}
+.dropdown-note {
   font-size: 12px;
   font-weight: 400;
   color: var(--hint);
 }
-.year-option .check {
+.dropdown-option .check {
   margin-left: auto;
   color: var(--link);
+}
+.dropdown-menu.left {
+  right: auto;
+  left: 0;
+  transform-origin: top left;
+}
+.sort .dropdown-button {
+  font-size: 14px;
+  padding: 5px 10px 5px 14px;
 }
 @keyframes menu-in {
   from { opacity: 0; transform: scale(0.92) translateY(-4px); }
@@ -1415,30 +1427,4 @@ button:disabled {
 }
 .stat-button:active {
   opacity: 0.7;
-}
-/* The sort drop-down, styled like the chips. */
-.sort-select {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-.sort-select select {
-  appearance: none;
-  padding: 6px 30px 6px 14px;
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  background: var(--section);
-  color: var(--text);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-}
-.sort-select select:focus {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--accent);
-}
-.sort-select .chevron {
-  position: absolute;
-  right: 13px;
-  pointer-events: none;
 }

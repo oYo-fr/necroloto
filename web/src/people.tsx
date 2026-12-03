@@ -6,6 +6,7 @@ import { fmtDate, fmtDateTime, fmtOdds, fmtPoints } from "./format";
 import { available, StakeStepper } from "./stake";
 import { Avatar } from "./avatar";
 import { Codicon } from "./codicon";
+import { Dropdown } from "./dropdown";
 import { PersonDialog } from "./person-dialog";
 
 type Sort = "death" | "name" | "score" | "bets";
@@ -78,16 +79,13 @@ export function PeopleTab(props: {
       {state.people.length > 0 && (
         <div class="sort">
           <Codicon name="sort" label="Trier" />
-          <span class="sort-select">
-            <select aria-label="Trier" value={sort} onChange={(e) => setSort(e.currentTarget.value as Sort)}>
-              {SORTS.map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            <span class="chevron" aria-hidden="true" />
-          </span>
+          <Dropdown<Sort>
+            label="Trier"
+            align="left"
+            value={sort}
+            options={SORTS.map(([value, label]) => ({ value, label }))}
+            onChange={setSort}
+          />
           <span class="filters">
             <Codicon name="filter" label="Filtrer" />
             {FILTERS.map(([id, emoji, label]) => (

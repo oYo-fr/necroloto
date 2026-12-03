@@ -6,7 +6,7 @@ import { ChartsTab } from "./charts";
 import { Pages, usePager } from "./pager";
 import { RetroSequence } from "./retro";
 import { SettingsDialog } from "./settings";
-import { YearPicker } from "./year-picker";
+import { YearPicker } from "./dropdown";
 import { DeathPopup, deathSteps, type DeathStep } from "./death-popups";
 import { MyBetsTab } from "./my-bets";
 import { PeopleTab, type Filter } from "./people";
