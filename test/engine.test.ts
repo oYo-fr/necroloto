@@ -3,7 +3,6 @@ import {
   ageAt,
   betDaysLeft,
   canAddPerson,
-  canRecordDeath,
   deathOutcome,
   canEditPerson,
   canSetBet,
@@ -162,15 +161,10 @@ describe("rules", () => {
     expect(game.playerStats[0]!.gains).toBe(2 * 1 * 1);
   });
 
-  it("records deaths only during the game year and not in the future", () => {
-    const today = "2026-06-10";
-    expect(canRecordDeath(config, today, alive, "2026-06-09")).toEqual({ ok: true });
-    expect(canRecordDeath(config, today, alive, "2026-06-11")).toEqual({ ok: false, error: "invalid_date" });
-    expect(canRecordDeath(config, today, alive, "2025-12-31")).toEqual({ ok: true });
+  it("tells what a death does to a game: pays during its year, removes the person before it", () => {
     expect(deathOutcome(config, "2025-12-31")).toBe("voids");
     expect(deathOutcome(config, "2026-01-01")).toBe("pays");
+    expect(deathOutcome(config, "2026-12-31")).toBe("pays");
     expect(deathOutcome(config, "2027-01-01")).toBe("outside");
-    expect(canRecordDeath(config, "2027-01-03", alive, "2027-01-02")).toEqual({ ok: false, error: "death_outside_game" });
-    expect(canRecordDeath(config, today, deadInLaunch, "2026-06-09")).toEqual({ ok: false, error: "person_died" });
   });
 });

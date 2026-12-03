@@ -27,22 +27,49 @@ export interface PersonView {
   odds: number;
   betCount: number;
   deadInGame: boolean;
-  /** First paragraph of the Wikipedia article, fetched when the death was recorded. */
-  wikiIntro: string | null;
-  /** Main picture of the Wikipedia article, fetched with the intro. */
-  wikiImage: string | null;
 }
 
-/** Recent death of someone who was not in the list, announced by a member. */
-export interface ExternalDeathView {
+/** A player in one of the lists of a death announcement. */
+export interface NewsPlayer {
+  playerId: number;
+  name: string;
+  /** Winners: what the bet pays (provisional until January 15th); others: 0. */
+  gain: number;
+  /** Winners and `early`: the stake on the person (given back for `early`); `late`: 0. */
+  stake: number;
+  /** `early` and `late`: the games where they had the person. */
+  years: number[];
+}
+
+/**
+ * Death of someone, announced once to each member of the group: in the bot's message, and
+ * in the Mini App when they open it. Covers every game of the group the person was in.
+ */
+export interface DeathNews {
   id: number;
   name: string;
   birthDate: string | null;
   deathDate: string;
-  wikiUrl: string;
+  /** Age on January 15th of the death's year, as in the game. */
+  age: number | null;
+  wikiUrl: string | null;
+  /** First paragraph and main picture of the Wikipedia article. */
   wikiIntro: string | null;
   wikiImage: string | null;
-  announcedBy: string;
+  /** The death's year: the game where bets on the person pay. */
+  year: number;
+  /** The death happened before January 15th: gains are provisional and the bets locked. */
+  provisional: boolean;
+  /** Had the person in the death's year, and win. */
+  winners: NewsPlayer[];
+  /** Had the person in a later game only ("avant l'heure, c'est pas l'heure"). */
+  early: NewsPlayer[];
+  /** Had the person in earlier games only ("après l'heure, c'est plus l'heure"). */
+  late: NewsPlayer[];
+  /** Member who announced it with the candle button; null when the bot found it. */
+  announcedBy: string | null;
+  /** The caller's place in the death year's ranking, when they are among the winners. */
+  myRank: { rank: number; of: number } | null;
 }
 
 export interface BetView {
@@ -78,12 +105,10 @@ export interface GameState {
 export interface GameResponse extends GameState {
   /**
    * `isPlayer`: the caller already has a player in this game (bets, or a claimed import).
-   * `unseenDeaths`: people whose recent death the caller has not seen announced in the
-   * Mini App yet, oldest death first. `unseenExternalDeaths`: the same for `externalDeaths`.
+   * `unseenDeaths`: recent deaths, of any year, the caller has not seen announced in the
+   * Mini App yet, oldest death first.
    */
-  me: { id: number; isPlayer: boolean; unseenDeaths: number[]; unseenExternalDeaths: number[] };
-  /** Deaths of people outside the list announced in the last 30 days, oldest first. */
-  externalDeaths: ExternalDeathView[];
+  me: { id: number; isPlayer: boolean; unseenDeaths: DeathNews[] };
 }
 
 /**
@@ -119,10 +144,9 @@ export type ApiErrorCode =
   | "over_budget"
   | "unknown_person"
   | "invalid_date"
-  | "death_outside_game"
   | "year_unavailable"
   | "already_player"
   | "not_claimable"
   | "wiki_not_found"
   | "already_announced"
-  | "death_date_needed";
+  | "death_not_confirmed";

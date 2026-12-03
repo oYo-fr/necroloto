@@ -575,9 +575,7 @@ button:disabled {
   font-weight: 600;
 }
 .notice .intro {
-  max-height: 30vh;
-  overflow-y: auto;
-  margin: 12px 0 0;
+  margin: 4px 0 0;
   font-size: 14px;
   line-height: 1.45;
   text-align: left;
@@ -674,4 +672,96 @@ button:disabled {
   transition:
     transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
     clip-path 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The common window: who died stays at the top, the rest scrolls. */
+.popup.notice {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 40px);
+}
+.popup.notice.with-photo {
+  max-height: calc(100dvh - 110px);
+}
+.notice-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 8px -8px 0;
+  padding: 0 8px;
+  overflow-y: auto;
+  text-align: left;
+  overscroll-behavior: contain;
+}
+.notice > h2,
+.notice > .hint,
+.notice > .lead,
+.notice > .candle,
+.notice > .portrait,
+.notice > button {
+  flex: none;
+}
+.news-section {
+  margin-top: 14px;
+}
+.news-section h4 {
+  margin: 0;
+  font-size: 15px;
+}
+.news-section .subtitle {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--hint);
+}
+.news-section .winners {
+  margin-top: 8px;
+}
+.winners li i {
+  font-size: 13px;
+  color: var(--hint);
+}
+.clock {
+  margin: 18px 0 0;
+  font-size: 17px;
+  text-align: center;
+}
+.signed {
+  margin-top: 14px;
+  text-align: center;
+}
+.win-note {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.07);
+  font-size: 13px;
+}
+
+/* The mocking windows: a year too late, or too early. */
+.shame-overlay {
+  background: radial-gradient(circle at 50% 40%, rgb(120 80 30 / 0.55), rgb(0 0 0 / 0.88));
+}
+.shame {
+  border: 2px solid #8b5a2b;
+  background: linear-gradient(160deg, var(--section), #3a2a14);
+  animation: pop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.shame p {
+  margin: 6px 0;
+}
+.shame-face {
+  display: inline-block;
+  margin-top: -64px;
+  font-size: 76px;
+  line-height: 1;
+  animation: sulk 1.8s ease-in-out infinite;
+}
+.shame-title {
+  font-size: 24px !important;
+  color: #c98b4a;
+  animation: wobble 1.4s ease-in-out 0.7s 2;
+}
+@keyframes sulk {
+  25% { transform: rotate(-8deg) translateY(2px); }
+  75% { transform: rotate(8deg) translateY(2px); }
 }

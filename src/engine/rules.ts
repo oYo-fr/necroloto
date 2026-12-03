@@ -8,9 +8,7 @@ export type RuleError =
   | "person_died_before_game"
   | "invalid_stake"
   | "over_budget"
-  | "unknown_person"
-  | "invalid_date"
-  | "death_outside_game";
+  | "unknown_person";
 
 export type RuleCheck = { ok: true } | { ok: false; error: RuleError };
 
@@ -67,21 +65,4 @@ export function deathOutcome(config: GameConfig, deathDate: IsoDate): DeathOutco
   if (deathDate < gameStart(config)) return "voids";
   if (deathDate > gameEnd(config)) return "outside";
   return "pays";
-}
-
-/**
- * Checks that `person` may be recorded as dead on `deathDate`, by hand or by the
- * Wikidata check. The date cannot be in the future, and a death after the game
- * year does not count.
- */
-export function canRecordDeath(
-  config: GameConfig,
-  today: IsoDate,
-  person: Person,
-  deathDate: IsoDate,
-): RuleCheck {
-  if (person.deathDate) return fail("person_died");
-  if (deathDate > today || deathDate < person.birthDate) return fail("invalid_date");
-  if (deathOutcome(config, deathDate) === "outside") return fail("death_outside_game");
-  return ok;
 }

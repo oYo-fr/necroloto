@@ -38,7 +38,7 @@ export function PeopleTab({ state, actions }: { state: GameResponse; actions: Ac
           />
         ) : (
           <button class="primary wide" onClick={() => setAdding(true)}>
-            ＋ Ajouter une People
+            ＋ Ajouter un People
           </button>
         ))}
 
@@ -61,7 +61,7 @@ export function PeopleTab({ state, actions }: { state: GameResponse; actions: Ac
 
       {people.length === 0 && (
         <p class="empty">
-          {open ? "Aucune People pour l'instant : ajoutez la première !" : "Aucune People dans cette partie."}
+          {open ? "Aucun People pour l'instant : ajoutez le premier !" : "Aucun People dans cette partie."}
         </p>
       )}
       {people.map((p) => (
@@ -72,8 +72,8 @@ export function PeopleTab({ state, actions }: { state: GameResponse; actions: Ac
 }
 
 function PersonCard({ person, state, actions }: { person: PersonView; state: GameResponse; actions: Actions }) {
-  const [mode, setMode] = useState<"view" | "edit" | "death">("view");
-  const { phase, open } = state.game;
+  const [mode, setMode] = useState<"view" | "edit">("view");
+  const { open } = state.game;
   const dead = !!person.deathDate;
   const bets = state.bets.filter((b) => b.personId === person.id).sort((a, b) => b.stake - a.stake);
 
@@ -94,7 +94,7 @@ function PersonCard({ person, state, actions }: { person: PersonView; state: Gam
       <p class="meta">
         {person.age} ans · NecroScore <b>{person.necroScore}</b> · cote <b>{fmtOdds(person.odds)}</b>
       </p>
-      {dead && <p class="death">✝ Décédé·e le {fmtDate(person.deathDate!)}</p>}
+      {dead && <p class="death">✝ Décédé le {fmtDate(person.deathDate!)}</p>}
       {bets.length > 0 ? (
         <p class="bettors">
           {bets.map((b) => (
@@ -108,18 +108,11 @@ function PersonCard({ person, state, actions }: { person: PersonView; state: Gam
         <p class="hint">Aucun pari</p>
       )}
 
-      {!dead && mode === "view" && (
+      {!dead && open && mode === "view" && (
         <div class="card-actions">
-          {open && (
-            <button class="link" onClick={() => setMode("edit")}>
-              Modifier
-            </button>
-          )}
-          {phase !== "over" && (
-            <button class="link danger" onClick={() => setMode("death")}>
-              Signaler le décès
-            </button>
-          )}
+          <button class="link" onClick={() => setMode("edit")}>
+            Modifier
+          </button>
         </div>
       )}
       {mode === "edit" && (
@@ -130,9 +123,6 @@ function PersonCard({ person, state, actions }: { person: PersonView; state: Gam
           save={(form) => actions.game.editPerson(person.id, form)}
           submitLabel="Enregistrer"
         />
-      )}
-      {mode === "death" && (
-        <DeathEditor person={person} state={state} actions={actions} onDone={() => setMode("view")} />
       )}
     </article>
   );
@@ -166,7 +156,7 @@ function PersonEditor(props: {
       setLookup({
         busy: false,
         message: found.deathDate
-          ? `Attention : décès indiqué le ${fmtDate(found.deathDate)}.`
+          ? `Ce People est décédé le ${fmtDate(found.deathDate)} : il ne peut pas être ajouté.`
           : found.birthDate
             ? undefined
             : "Date de naissance introuvable sur Wikidata.",
@@ -218,42 +208,6 @@ function PersonEditor(props: {
         </button>
         <button type="submit" class="primary" disabled={actions.busy}>
           {props.submitLabel}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-function DeathEditor(props: { person: PersonView; state: GameResponse; actions: Actions; onDone(): void }) {
-  const [date, setDate] = useState(props.state.game.today);
-  async function submit(e: Event) {
-    e.preventDefault();
-    if (await props.actions.run(() => props.actions.game.recordDeath(props.person.id, date))) props.onDone();
-  }
-  return (
-    <form class="editor" onSubmit={submit}>
-      <label>
-        Date du décès de {props.person.name}
-        <input
-          type="date"
-          required
-          min={props.person.birthDate}
-          max={props.state.game.today}
-          value={date}
-          onInput={(e) => setDate(e.currentTarget.value)}
-        />
-      </label>
-      <p class="hint">
-        {props.state.game.phase === "before"
-          ? `Un décès avant le 1er janvier retire cette People de la partie ${props.state.game.year} et rend les mises.`
-          : "Le bot vérifie aussi régulièrement les décès sur Wikidata."}
-      </p>
-      <div class="row end">
-        <button type="button" class="link" onClick={props.onDone}>
-          Annuler
-        </button>
-        <button type="submit" class="primary danger" disabled={props.actions.busy}>
-          Confirmer le décès
         </button>
       </div>
     </form>

@@ -12,27 +12,36 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
 ## Décisions prises
 
 - Paris visibles par tous les joueurs, même pendant la phase de lancement.
+- « People » est masculin : un People, le People, il est décédé.
 - Phase de lancement du 1er au 15 janvier : tout joueur peut ajouter et modifier des People
-  et parier. La partie de l'année suivante est ouverte dès avant le 1er janvier (préparation),
-  avec les mêmes droits. Le 15 janvier, les paris et les cotes sont figés.
-- Une People qui meurt avant le début de sa partie en est retirée et les mises sont rendues.
-- La Mini App permet de changer d'année (parties existantes, année en cours et suivante).
+  et parier. La partie de l'année suivante s'ouvre le 1er décembre (préparation, annoncée dans
+  le groupe), avec les mêmes droits. Le 15 janvier, les paris et les cotes sont figés.
+- Un People qui meurt avant le début de sa partie en est retiré et les mises sont rendues.
+- La Mini App permet de changer d'année (parties existantes, année en cours, et suivante à
+  partir du 1er décembre).
 - L'Excel 2026 est importé (2 décembre 2026) dans la partie 2026 du groupe « Le club des 7 ».
   Les joueurs importés ont un id négatif jusqu'à ce qu'un membre les revendique (« C'est moi »).
 - Interface : Mini App Telegram avec onglets (People, Mes paris, Stats et classement),
   plus des commandes de bot dans le groupe.
 - Langage : TypeScript.
 - Un seul pari par joueur et par People ; pour miser plus, on augmente la mise.
-- Une People qui meurt pendant la phase de lancement rapporte ses points, mais elle et les
-  paris qui la concernent deviennent non modifiables, et aucun nouveau pari n'est possible.
+- Un People qui meurt pendant la phase de lancement rapporte ses points, mais lui et les
+  paris qui le concernent deviennent non modifiables, et aucun nouveau pari n'est possible.
 - Git : Claude peut commiter et pousser librement sur le repo.
-- Un décès signalé à la main (fiche ou bouton 🕯️ sur une People de la liste) suit le même chemin
-  que celui trouvé par le cron (`src/worker/deaths.ts`) : notification au groupe et dans la Mini App.
-- Décès hors liste : annoncé depuis la Mini App (bouton 🕯️, lien Wikipédia, décès des 60 derniers
-  jours) ; message au groupe « X nous a quittés / Personne ne l'avait celui-ci. ». Les annonces
-  de décès citent le premier paragraphe de Wikipédia et un lien vers l'article ; dans la Mini App,
-  la photo de l'article (si elle existe) s'affiche en avatar rond, agrandi en plein écran au toucher.
+- Décès (3 décembre 2026) : pas de saisie manuelle de date ni de bouton « Signaler le décès ».
+  Un décès doit être confirmé par Wikidata (P570). Deux entrées, un seul chemin
+  (`recordDeath` dans `src/worker/deaths.ts`) : le cron (tous les People vivants de toutes les
+  parties) et le bouton 🕯️ (lien Wikipédia, hors liste seulement pour un décès des 60 derniers
+  jours). Un décès = une annonce par groupe (`death_news`), couvrant toutes ses parties :
+  gagnants (année du décès), « avant l'heure » (partie suivante : retiré, mises rendues),
+  « après l'heure » (parties précédentes). Le texte du message est dans `deathNewsText`.
+- Mini App : à l'ouverture, pour chaque annonce non vue (30 derniers jours), une fenêtre
+  personnelle (victoire, avec verrouillage du pari pendant le lancement ; moquerie « trop tard »
+  ou « trop tôt ») puis la fenêtre commune, défilable sous la date du décès. Photo de l'article
+  en avatar rond, agrandie en plein écran au toucher.
 - Monnaies du jeu : les mises en « 💀 » (ex. « 20 💀 »), les gains en « 👼 » ; plus de « points ».
+- 1er décembre à minuit (Paris) : « Les paris sont ouverts ! 💀 / À votre avis, qui partira en
+  [année suivante] ? ».
 - Du 1er au 15 janvier à minuit (Paris), compte à rebours dans le groupe ; texte imposé :
   « Ne soyez pas en Petretard sur votre Nécroloto ! Il vous reste x jours pour dépenser vos 💀
   ou les redistribuer ! », précédé d'un message de bienvenue le 1er janvier.
@@ -108,7 +117,7 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
 
 ## Particularités connues de l'Excel (non reproduites)
 
-- Une People sans pari y a une cote égale au nombre de joueurs (COUNTA d'un FILTER vide
+- Un People sans pari y a une cote égale au nombre de joueurs (COUNTA d'un FILTER vide
   vaut 1) ; l'app utilise 0. Sans effet sur les gains.
 - Le total des NecroScores d'un joueur y inclut les lignes décochées ; l'app ne compte
   que les paris réels.

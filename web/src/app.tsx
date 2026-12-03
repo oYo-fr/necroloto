@@ -43,8 +43,8 @@ export function App() {
   const [tab, setTab] = useState<Tab>("people");
   const game = useMemo(() => (year === null ? null : gameApi(year)), [year]);
   const [popups, setPopups] = useState<DeathStep[]>([]);
-  /** Deaths already queued for announcement, so a state refresh does not queue them again. */
-  const queued = useRef(new Set<string>());
+  /** Announcements already queued, so a state refresh does not queue them again. */
+  const queued = useRef(new Set<number>());
 
   useEffect(() => {
     api.games().then((g) => {
@@ -61,37 +61,20 @@ export function App() {
     game.load().then(setState, (err) => setFatal(errorMessage(err)));
   }, [game]);
 
-  // Announces the deaths this member has not seen yet, once per death.
+  // Announces the deaths this member has not seen yet, once each, whatever the year shown.
   useEffect(() => {
     if (!state) return;
-    const isNew = (key: string) => !queued.current.has(`${state.game.year}:${key}`);
-    const fresh = state.me.unseenDeaths.filter((id) => isNew(`p${id}`));
-    const freshExternal = state.me.unseenExternalDeaths.filter((id) => isNew(`x${id}`));
-    if (fresh.length === 0 && freshExternal.length === 0) return;
-    fresh.forEach((id) => queued.current.add(`${state.game.year}:p${id}`));
-    freshExternal.forEach((id) => queued.current.add(`${state.game.year}:x${id}`));
-    setPopups((queue) => [
-      ...queue,
-      ...deathSteps(state, fresh),
-      ...freshExternal.map((deathId) => ({ kind: "external" as const, deathId })),
-    ]);
+    const fresh = state.me.unseenDeaths.filter((n) => !queued.current.has(n.id));
+    if (fresh.length === 0) return;
+    fresh.forEach((n) => queued.current.add(n.id));
+    setPopups((queue) => [...queue, ...deathSteps(fresh, state.me.id)]);
   }, [state]);
 
   function closePopup() {
     const [step, ...rest] = popups;
     setPopups(rest);
-    // The last window of a death's announcement: remember it was seen.
-    if (step?.kind === "death") game?.markDeathsSeen({ personIds: [step.personId] }).catch(() => {});
-    if (step?.kind === "external") game?.markDeathsSeen({ externalIds: [step.deathId] }).catch(() => {});
-  }
-
-  /**
-   * After the candle button, shows a death outside the list as the group sees it. A death in
-   * the list comes back in `unseenDeaths`, and is shown like any other.
-   */
-  function announced(next: GameResponse, wikiUrl: string) {
-    const death = next.externalDeaths.find((d) => d.wikiUrl === wikiUrl);
-    if (death) setPopups((queue) => [...queue, { kind: "external", deathId: death.id }]);
+    // The common window ends an announcement: remember it was seen.
+    if (step?.kind === "common") game?.markDeathsSeen([step.news.id]).catch(() => {});
   }
 
   useEffect(() => {
@@ -170,12 +153,12 @@ export function App() {
           <footer class="footer">Âges et NecroScores au {fmtDate(state.game.refDate)}.</footer>
         </>
       )}
-      {state && <AnnounceDeathButton actions={actions} onAnnounced={announced} />}
+      {state && <AnnounceDeathButton actions={actions} />}
       {state && popups[0] && (
         <DeathPopup
-          key={`${popups[0].kind}-${popups[0].kind === "external" ? popups[0].deathId : popups[0].personId}-${popups.length}`}
-          state={state}
+          key={`${popups[0].kind}-${popups[0].news.id}`}
           step={popups[0]}
+          meId={state.me.id}
           onClose={closePopup}
         />
       )}

@@ -6,9 +6,9 @@ import { checkDeaths } from "../src/worker/cron.js";
 import type { Deps, LinkButton } from "../src/worker/deps.js";
 import type { Env } from "../src/worker/env.js";
 import { setAnnounceThread } from "../src/worker/db.js";
-import { formatDate } from "../src/worker/messages.js";
+import { formatDate, yearsText } from "../src/worker/messages.js";
 import { createApp } from "../src/worker/index.js";
-import type { GameResponse } from "../src/shared/api.js";
+import type { GameResponse, WikiPerson } from "../src/shared/api.js";
 import { claimDate, firstParagraph, lookupWikipediaMany, parseWikipediaUrl } from "../src/worker/wikidata.js";
 import { createTestD1 } from "./helpers/d1.js";
 
@@ -56,6 +56,12 @@ describe("messages", () => {
   it("writes the first day of a month as « 1er »", () => {
     expect(formatDate("2027-05-01")).toBe("1er mai 2027");
     expect(formatDate("2027-05-11")).toBe("11 mai 2027");
+  });
+
+  it("lists years the French way", () => {
+    expect(yearsText([2025])).toBe("2025");
+    expect(yearsText([2024, 2025])).toBe("2024 et 2025");
+    expect(yearsText([2023, 2024, 2025])).toBe("2023, 2024, et 2025");
   });
 });
 
@@ -136,21 +142,22 @@ describe("worker", () => {
   let env: Env;
   let now: Date;
   let members: Set<number>;
+  /** Death dates Wikidata knows, by id: the periodic check and the candle button read them. */
   let wikidataDeaths: Map<string, string>;
   let sent: { chatId: number; text: string; threadId?: number; button?: LinkButton }[];
+  const wiki: Record<string, WikiPerson> = {
+    Doyenne: { wikidataId: "Q1", name: "Doyenne", birthDate: "1930-03-01", deathDate: null },
+    Deja_morte: { wikidataId: "Q9", name: "Déjà morte", birthDate: "1930-03-01", deathDate: "2026-12-01" },
+    Morte_en_janvier: { wikidataId: "Q10", name: "Morte en janvier", birthDate: "1930-03-01", deathDate: "2027-01-03" },
+    Hors_liste: { wikidataId: "Q7", name: "Hors Liste", birthDate: "1940-02-01", deathDate: null },
+  };
   const deps: Deps = {
     now: () => now,
     isChatMember: async (_token, chatId, userId) => chatId === CHAT_ID && members.has(userId),
-    lookupWikipedia: async (url) =>
-      url.endsWith("/Doyenne")
-        ? { wikidataId: "Q1", name: "Doyenne", birthDate: "1930-03-01", deathDate: null }
-        : url.endsWith("/Deja_morte")
-          ? { wikidataId: "Q9", name: "Déjà morte", birthDate: "1930-03-01", deathDate: "2026-12-01" }
-          : url.endsWith("/Hors_liste")
-            ? { wikidataId: "Q7", name: "Hors Liste", birthDate: "1940-02-01", deathDate: "2027-04-30" }
-            : url.endsWith("/Pas_encore")
-              ? { wikidataId: "Q8", name: "Pas Encore", birthDate: null, deathDate: null }
-              : null,
+    lookupWikipedia: async (url) => {
+      const person = wiki[url.split("/").pop()!];
+      return person ? { ...person, deathDate: wikidataDeaths.get(person.wikidataId) ?? person.deathDate } : null;
+    },
     lookupWikipediaMany: async (urls) =>
       new Map(urls.map((u) => [u, u.endsWith("/Cadet") ? { wikidataId: "Q5", name: "Cadet", birthDate: null, deathDate: null } : null])),
     fetchSummaries: async (urls) =>
@@ -170,7 +177,7 @@ describe("worker", () => {
       TIME_ZONE: "Europe/Paris",
     };
     now = new Date("2027-01-05T12:00:00Z");
-    members = new Set([1, 2]);
+    members = new Set([1, 2, 3]);
     wikidataDeaths = new Map();
     sent = [];
   });
@@ -192,13 +199,23 @@ describe("worker", () => {
     return { status: res.status, json: (await res.json()) as GameResponse & { error?: string } };
   }
 
-  async function addPerson(userId: number, name: string, birthDate: string, wikiUrl?: string) {
-    return call(userId, "POST", "/games/2027/people", { name, birthDate, wikiUrl });
+  async function addPerson(userId: number, name: string, birthDate: string, wikiUrl?: string, year = 2027) {
+    return call(userId, "POST", `/games/${year}/people`, { name, birthDate, wikiUrl });
   }
+
+  /** Adds a person to a game and puts the given players' stakes on them. */
+  async function personWithBets(year: number, name: string, stakes: Record<number, number>) {
+    const added = await addPerson(1, name, "1930-03-01", `https://fr.wikipedia.org/wiki/${name}`, year);
+    const id = added.json.people.find((p) => p.name === name)!.id;
+    for (const [user, stake] of Object.entries(stakes)) await call(Number(user), "PUT", `/games/${year}/bets/${id}`, { stake });
+    return id;
+  }
+
+  const announce = (userId: number, wikiUrl: string) => call(userId, "POST", "/games/2027/deaths", { wikiUrl });
 
   it("refuses requests without valid initData or from outside the group", async () => {
     expect((await app.request("/api/games/2027", {}, env)).status).toBe(401);
-    expect((await call(3, "GET", "/games/2027")).status).toBe(403);
+    expect((await call(4, "GET", "/games/2027")).status).toBe(403);
   });
 
   it("creates the game of the year on first visit", async () => {
@@ -216,9 +233,6 @@ describe("worker", () => {
     expect((await addPerson(1, "", "1950-06-01")).json.error).toBe("bad_request");
     expect((await addPerson(1, "X", "1950-02-30")).json.error).toBe("bad_request");
     expect((await addPerson(1, "cadet", "1951-01-01")).json.error).toBe("duplicate_person");
-    expect(
-      (await addPerson(1, "Déjà morte", "1930-03-01", "https://fr.wikipedia.org/wiki/Deja_morte")).json.error,
-    ).toBe("person_died_before_game");
 
     const { json: state } = await call(1, "GET", "/games/2027");
     const doyenne = state.people.find((p) => p.name === "Doyenne")!;
@@ -248,49 +262,118 @@ describe("worker", () => {
       "not_in_launch_phase",
     );
 
-    // A death recorded by hand pays out.
+    // A death found on Wikidata pays out.
     now = new Date("2027-03-10T12:00:00Z");
-    expect((await call(1, "POST", `/games/2027/people/${cadet.id}/death`, { deathDate: "2027-03-11" })).json.error).toBe(
-      "invalid_date",
-    );
-    const { status, json: end } = await call(1, "POST", `/games/2027/people/${cadet.id}/death`, { deathDate: "2027-03-09" });
-    expect(status).toBe(200);
+    await env.DB.prepare("UPDATE people SET wikidata_id = 'Q5' WHERE id = ?1").bind(cadet.id).run();
+    wikidataDeaths.set("Q5", "2027-03-09");
+    expect(await checkDeaths(env, deps)).toBe(1);
+    const { json: end } = await call(1, "GET", "/games/2027");
     const gains = Object.fromEntries(end.ranking.map((p) => [p.name, p.gains]));
     // Stake × NecroScore 21 × odds 2 players / 2 bets.
     expect(gains).toEqual({ "Joueur 1": 15 * 21, "Joueur 2": 4 * 21 });
-    expect(end.ranking[0]!.name).toBe("Joueur 1");
   });
 
-  it("records deaths found on Wikidata once, and announces them in the group", async () => {
-    await addPerson(1, "Doyenne", "1930-03-01", "https://fr.wikipedia.org/wiki/Doyenne");
-    await addPerson(1, "Cadet", "1950-06-01");
-    const { json } = await call(1, "GET", "/games/2027");
-    const doyenne = json.people.find((p) => p.name === "Doyenne")!;
-    await call(1, "PUT", `/games/2027/bets/${doyenne.id}`, { stake: 2 });
+  it("refuses dead people in the list, and new bets on people who died", async () => {
+    expect((await addPerson(1, "Déjà morte", "1930-03-01", "https://fr.wikipedia.org/wiki/Deja_morte")).json.error).toBe(
+      "person_died_before_game",
+    );
+    expect(
+      (await addPerson(1, "Morte en janvier", "1930-03-01", "https://fr.wikipedia.org/wiki/Morte_en_janvier")).json.error,
+    ).toBe("person_died");
 
-    now = new Date("2027-05-02T07:00:00Z");
+    // Added on January 1st, dead on the 5th: once the death is found, nobody can bet on her.
+    const id = await personWithBets(2027, "Doyenne", { 1: 3 });
+    expect((await call(1, "PATCH", `/games/2027/people/${id}`, {
+      name: "Doyenne", birthDate: "1930-03-01", wikiUrl: "https://fr.wikipedia.org/wiki/Deja_morte",
+    })).json.error).toBe("person_died");
+    wikidataDeaths.set("Q1", "2027-01-05");
+    await checkDeaths(env, deps);
+    expect((await call(2, "PUT", `/games/2027/bets/${id}`, { stake: 2 })).json.error).toBe("person_died");
+    expect((await call(1, "PUT", `/games/2027/bets/${id}`, { stake: 1 })).json.error).toBe("person_died");
+  });
+
+  it("announces a death once, with the winners, Wikipedia and a note while bets are open", async () => {
+    await personWithBets(2027, "Doyenne", { 1: 2 });
     expect(await checkDeaths(env, deps)).toBe(0);
 
-    wikidataDeaths.set("Q1", "2027-05-01");
+    wikidataDeaths.set("Q1", "2027-01-04");
     expect(await checkDeaths(env, deps)).toBe(1);
+    expect(await checkDeaths(env, deps)).toBe(0);
     expect(sent).toHaveLength(1);
     expect(sent[0]!.chatId).toBe(CHAT_ID);
-    expect(sent[0]!.text).toContain("Doyenne");
-    expect(sent[0]!.text).toContain("Joueur 1 : +2 👼");
-    expect(sent[0]!.text).toContain("<i>Intro de Doyenne.</i>\n<a href=\"https://fr.wikipedia.org/wiki/Doyenne\">Wikipédia ↗</a>");
-
     expect(sent[0]!.threadId).toBeUndefined();
+    expect(sent[0]!.text).toBe(
+      [
+        "💀 Décès de <b>Doyenne</b> le 4 janvier 2027, à 96 ans au 15 janvier.",
+        "<i>Intro de Doyenne.</i>",
+        '<a href="https://fr.wikipedia.org/wiki/Doyenne">Wikipédia ↗</a>',
+        "",
+        "Félicitations ! Un petit nouveau dans votre cimetière...",
+        "• Joueur 1 : +2 👼",
+        "(Gains provisoires : les cotes sont figées le 15 janvier.)",
+      ].join("\n"),
+    );
+    const { json } = await call(1, "GET", "/games/2027");
+    expect(json.people[0]!.deathDate).toBe("2027-01-04");
+  });
 
-    expect(await checkDeaths(env, deps)).toBe(0);
-    const { json: after } = await call(1, "GET", "/games/2027");
-    expect(after.people.find((p) => p.name === "Doyenne")!.deathDate).toBe("2027-05-01");
+  it("tells who had the person a year too late or too early, and removes them from later games", async () => {
+    // 2026: players 2 and 3 had Doyenne; 2027: player 1 has her, and player 3 again.
+    now = new Date("2026-01-05T12:00:00Z");
+    await personWithBets(2026, "Doyenne", { 2: 4, 3: 1 });
+    now = new Date("2026-12-10T12:00:00Z");
+    await personWithBets(2027, "Doyenne", { 1: 5, 3: 2 });
+    await call(2, "GET", "/games/2027");
+
+    // She dies in 2027, before the 2028 game where player 2 had her.
+    now = new Date("2027-12-05T12:00:00Z");
+    await personWithBets(2028, "Doyenne", { 2: 6 });
+    wikidataDeaths.set("Q1", "2027-12-04");
+    expect(await checkDeaths(env, deps)).toBe(1);
+
+    const text = sent[0]!.text;
+    expect(text).toContain("Félicitations ! Un petit nouveau dans votre cimetière...\n• Joueur 1 : +");
+    expect(text).toContain("• Joueur 3 : +");
+    expect(text).toContain(
+      "<b>L'heure, c'est l'heure...</b>\n\n<b>...avant l'heure, c'est pas l'heure</b>\n" +
+        "<i>C'est quand même pas de bol... Vous l'avez mis dans votre liste pour l'an prochain...</i>\n• Joueur 2",
+    );
+    expect(text).toContain(
+      "<b>...après l'heure, c'est plus l'heure</b>\n<i>Petit ange parti trop tard</i>\n• Joueur 2 - <i>L'avait en 2026</i>",
+    );
+    expect(text).not.toContain("Joueur 3 - "); // a winner is only a winner
+    expect(text).not.toContain("Gains provisoires");
+
+    // Gone from 2028 with the stake given back; noted in 2026, where it pays nothing.
+    expect((await call(2, "GET", "/games/2028")).json.people).toEqual([]);
+    const past = (await call(2, "GET", "/games/2026")).json;
+    expect(past.people[0]!.deathDate).toBe("2027-12-04");
+    expect(past.ranking.every((p) => p.gains === 0)).toBe(true);
+
+    // In the Mini App, each member gets the announcement once, with their own place.
+    const forPlayer1 = (await call(1, "GET", "/games/2028")).json.me.unseenDeaths;
+    expect(forPlayer1).toHaveLength(1);
+    expect(forPlayer1[0]).toMatchObject({
+      name: "Doyenne",
+      year: 2027,
+      provisional: false,
+      early: [{ playerId: 2, stake: 6, years: [2028] }],
+      late: [{ playerId: 2, years: [2026] }],
+      myRank: { rank: 1, of: 2 },
+    });
+    expect((await call(2, "GET", "/games/2028")).json.me.unseenDeaths[0]!.myRank).toBeNull();
+    await call(1, "POST", "/games/2028/deaths/seen", { newsIds: [forPlayer1[0]!.id] });
+    expect((await call(1, "GET", "/games/2027")).json.me.unseenDeaths).toEqual([]);
+    expect((await call(2, "GET", "/games/2027")).json.me.unseenDeaths).toHaveLength(1);
+
+    now = new Date("2028-01-10T12:00:00Z"); // over 30 days later: old news
+    expect((await call(2, "GET", "/games/2028")).json.me.unseenDeaths).toEqual([]);
   });
 
   it("announces deaths in the chosen forum topic, or in General if it is gone", async () => {
-    await addPerson(1, "Doyenne", "1930-03-01", "https://fr.wikipedia.org/wiki/Doyenne");
+    await personWithBets(2027, "Doyenne", {});
     await setAnnounceThread(env.DB, CHAT_ID, 42);
-    now = new Date("2027-05-02T07:00:00Z");
-    wikidataDeaths.set("Q1", "2027-05-01");
+    wikidataDeaths.set("Q1", "2027-01-04");
     const failing: Deps = {
       ...deps,
       sendMessage: async (token, chatId, text, threadId) => {
@@ -301,13 +384,13 @@ describe("worker", () => {
     expect(await checkDeaths(env, failing)).toBe(1);
     expect(sent).toHaveLength(1);
     expect(sent[0]!.threadId).toBeUndefined();
+    expect(sent[0]!.text).toContain("\n\nPersonne ne l'avait celui-ci.");
   });
 
   it("posts announcements in the topic set with /ici", async () => {
-    await addPerson(1, "Doyenne", "1930-03-01", "https://fr.wikipedia.org/wiki/Doyenne");
+    await personWithBets(2027, "Doyenne", {});
     await setAnnounceThread(env.DB, CHAT_ID, 42);
-    now = new Date("2027-05-02T07:00:00Z");
-    wikidataDeaths.set("Q1", "2027-05-01");
+    wikidataDeaths.set("Q1", "2027-01-04");
     expect(await checkDeaths(env, deps)).toBe(1);
     expect(sent[0]!.threadId).toBe(42);
   });
@@ -316,56 +399,24 @@ describe("worker", () => {
     await addPerson(1, "Cadet", "1950-06-01");
     const { id } = (await call(1, "GET", "/games/2027")).json.people[0]!;
     await env.DB.prepare("UPDATE people SET wiki_url = 'https://fr.wikipedia.org/wiki/Cadet' WHERE id = ?1").bind(id).run();
-    now = new Date("2027-05-02T07:00:00Z");
-    wikidataDeaths.set("Q5", "2027-05-01");
+    wikidataDeaths.set("Q5", "2027-01-04");
     expect(await checkDeaths(env, deps)).toBe(1);
     expect(sent[0]!.text).toContain("Cadet");
   });
 
-  it("ignores Wikidata deaths outside the game year", async () => {
-    await addPerson(1, "Doyenne", "1930-03-01", "https://fr.wikipedia.org/wiki/Doyenne");
-    now = new Date("2028-01-03T07:00:00Z");
-    wikidataDeaths.set("Q1", "2028-01-02");
-    expect(await checkDeaths(env, deps)).toBe(0);
-    expect(sent).toEqual([]);
-  });
+  it("opens next year's game on December 1st", async () => {
+    now = new Date("2026-11-30T12:00:00Z");
+    const games = async () => ((await call(1, "GET", "/games")) as unknown as { json: { years: number[] } }).json.years;
+    expect(await games()).toEqual([2026]);
+    expect((await call(1, "GET", "/games/2027")).json.error).toBe("year_unavailable");
 
-  it("opens next year's game before January 1st, and only that one", async () => {
-    now = new Date("2026-12-10T12:00:00Z");
-    const { json: games } = (await call(1, "GET", "/games")) as unknown as { json: { years: number[] } };
-    expect(games.years).toEqual([2027, 2026]);
+    now = new Date("2026-12-01T12:00:00Z");
+    expect(await games()).toEqual([2027, 2026]);
     expect((await call(1, "GET", "/games/2028")).json.error).toBe("year_unavailable");
     expect((await call(1, "GET", "/games/2020")).json.error).toBe("year_unavailable");
-
     const { json } = await call(1, "GET", "/games/2027");
     expect(json.game).toMatchObject({ phase: "before", open: true });
     expect((await addPerson(1, "Cadet", "1950-06-01")).status).toBe(201);
-    const id = (await call(1, "GET", "/games/2027")).json.people[0]!.id;
-    expect((await call(1, "PUT", `/games/2027/bets/${id}`, { stake: 3 })).status).toBe(200);
-    expect((await call(1, "GET", "/games/2026")).json.game.open).toBe(false);
-  });
-
-  it("removes a person who dies before the game starts and gives the stakes back", async () => {
-    now = new Date("2026-12-10T12:00:00Z");
-    await addPerson(1, "Doyenne", "1930-03-01", "https://fr.wikipedia.org/wiki/Doyenne");
-    await addPerson(1, "Cadet", "1950-06-01");
-    const people = (await call(1, "GET", "/games/2027")).json.people;
-    const [doyenne, cadet] = ["Doyenne", "Cadet"].map((n) => people.find((p) => p.name === n)!);
-    await call(1, "PUT", `/games/2027/bets/${doyenne!.id}`, { stake: 15 });
-    await call(1, "PUT", `/games/2027/bets/${cadet!.id}`, { stake: 5 });
-
-    // By hand…
-    const { json } = await call(1, "POST", `/games/2027/people/${cadet!.id}/death`, { deathDate: "2026-12-09" });
-    expect(json.people.map((p) => p.name)).toEqual(["Doyenne"]);
-    expect(json.bets.map((b) => b.stake)).toEqual([15]);
-
-    // …and from Wikidata, with an announcement.
-    wikidataDeaths.set("Q1", "2026-12-10");
-    expect(await checkDeaths(env, deps)).toBe(1);
-    expect(sent[0]!.text).toContain("avant le début de la partie 2027");
-    const after = (await call(1, "GET", "/games/2027")).json;
-    expect(after.people).toEqual([]);
-    expect(after.bets).toEqual([]);
   });
 
   it("lets a member claim an imported player and their bets, once", async () => {
@@ -391,119 +442,79 @@ describe("worker", () => {
     expect((await call(2, "POST", "/games/2027/players/-2/claim")).json.error).toBe("already_player");
   });
 
-  it("tells each member once about recent deaths, in the Mini App", async () => {
-    await addPerson(1, "Doyenne", "1930-03-01", "https://fr.wikipedia.org/wiki/Doyenne");
+  it("announces with the candle button only deaths Wikidata confirms", async () => {
+    now = new Date("2027-05-02T07:00:00Z");
+    expect((await announce(1, "https://fr.wikipedia.org/wiki/Inconnu")).json.error).toBe("wiki_not_found");
+    expect((await announce(1, "https://fr.wikipedia.org/wiki/Hors_liste")).json.error).toBe("death_not_confirmed");
+
+    // Outside every list.
+    wikidataDeaths.set("Q7", "2027-04-30");
+    const { status, json } = await announce(1, "https://fr.wikipedia.org/wiki/Hors_liste");
+    expect(status).toBe(200);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toBe(
+      [
+        "💀 Décès de <b>Hors Liste</b> le 30 avril 2027, à 86 ans au 15 janvier.",
+        "<i>Intro de Hors_liste.</i>",
+        '<a href="https://fr.wikipedia.org/wiki/Hors_liste">Wikipédia ↗</a>',
+        "",
+        "Personne ne l'avait celui-ci.",
+        "",
+        "Signalé par Joueur 1.",
+      ].join("\n"),
+    );
+    expect(json.me.unseenDeaths).toMatchObject([
+      { name: "Hors Liste", wikiImage: "https://fr.wikipedia.org/wiki/Hors_liste.jpg", announcedBy: "Joueur 1" },
+    ]);
+    expect((await announce(2, "https://fr.wikipedia.org/wiki/Hors_liste")).json.error).toBe("already_announced");
+
+    // Too old to be news.
+    wikidataDeaths.set("Q9", "2026-12-01");
+    expect((await announce(1, "https://fr.wikipedia.org/wiki/Deja_morte")).json.error).toBe("invalid_date");
+  });
+
+  it("records a death announced with the candle button like the periodic check", async () => {
+    await personWithBets(2027, "Doyenne", { 2: 3 });
     now = new Date("2027-05-02T07:00:00Z");
     wikidataDeaths.set("Q1", "2027-05-01");
-    await checkDeaths(env, deps);
-
-    const { json } = await call(1, "GET", "/games/2027");
-    const doyenne = json.people.find((p) => p.name === "Doyenne")!;
-    expect(json.me.unseenDeaths).toEqual([doyenne.id]);
-
-    expect((await call(1, "POST", "/games/2027/deaths/seen", { personIds: [doyenne.id] })).status).toBe(200);
-    expect((await call(1, "GET", "/games/2027")).json.me.unseenDeaths).toEqual([]);
-    expect((await call(2, "GET", "/games/2027")).json.me.unseenDeaths).toEqual([doyenne.id]);
-
-    now = new Date("2027-06-15T07:00:00Z"); // over 30 days later: old news
-    expect((await call(2, "GET", "/games/2027")).json.me.unseenDeaths).toEqual([]);
+    const { json } = await announce(1, "https://fr.wikipedia.org/wiki/Doyenne");
+    expect(json.people[0]!.deathDate).toBe("2027-05-01");
+    expect(sent[0]!.text).toContain("• Joueur 2 : +");
+    expect(sent[0]!.text).toContain("Signalé par Joueur 1.");
+    expect(await checkDeaths(env, deps)).toBe(0); // already announced
+    expect((await announce(1, "https://fr.wikipedia.org/wiki/Doyenne")).json.error).toBe("already_announced");
   });
 
-  it("announces the death of someone outside the list", async () => {
-    await addPerson(1, "Doyenne", "1930-03-01", "https://fr.wikipedia.org/wiki/Doyenne");
-    now = new Date("2027-05-02T07:00:00Z");
-    const post = (userId: number, body: object) => call(userId, "POST", "/games/2027/external-deaths", body);
+  it("opens next year's bets on December 1st, and counts down from January 1st to 15th", async () => {
+    now = new Date("2026-03-01T12:00:00Z");
+    await call(1, "GET", "/games/2026"); // a group that plays
 
-    expect((await post(1, { wikiUrl: "https://fr.wikipedia.org/wiki/Inconnu" })).json.error).toBe("wiki_not_found");
+    now = new Date("2026-11-29T23:00:00Z"); // November 30th, midnight in Paris
+    expect(await sendCountdown(env, deps)).toBe(0);
+    now = new Date("2026-11-30T23:00:05Z"); // December 1st
+    expect(await sendCountdown(env, deps)).toBe(1);
+    expect(sent[0]!.text).toBe("Les paris sont ouverts ! 💀\nÀ votre avis, qui partira en 2027 ?");
+    expect(sent[0]!.button).toEqual({ text: "Ouvrir le Nécroloto", url: `https://t.me/test_bot/app?startapp=${CHAT_ID}` });
 
-    const { status, json } = await post(1, { wikiUrl: "https://fr.wikipedia.org/wiki/Hors_liste" });
-    expect(status).toBe(200);
-    expect(json.externalDeaths).toEqual([
-      {
-        id: expect.any(Number),
-        name: "Hors Liste",
-        birthDate: "1940-02-01",
-        deathDate: "2027-04-30",
-        wikiUrl: "https://fr.wikipedia.org/wiki/Hors_liste",
-        wikiIntro: "Intro de Hors_liste.",
-        wikiImage: "https://fr.wikipedia.org/wiki/Hors_liste.jpg",
-        announcedBy: "Joueur 1",
-      },
-    ]);
-    expect(json.me.unseenExternalDeaths).toEqual([]); // the announcer has seen it
-    expect(sent).toHaveLength(1);
-    expect(sent[0]!.text).toContain("<b>Hors Liste nous a quittés</b>\nPersonne ne l'avait celui-ci.");
-    expect(sent[0]!.text).toContain("<i>Intro de Hors_liste.</i>");
-    expect(sent[0]!.text).toContain("à 87 ans");
-
-    expect((await post(2, { wikiUrl: "https://fr.wikipedia.org/wiki/Hors_liste" })).json.error).toBe("already_announced");
-    const other = (await call(2, "GET", "/games/2027")).json;
-    expect(other.me.unseenExternalDeaths).toEqual([json.externalDeaths[0]!.id]);
-    await call(2, "POST", "/games/2027/deaths/seen", { externalIds: [json.externalDeaths[0]!.id] });
-    expect((await call(2, "GET", "/games/2027")).json.me.unseenExternalDeaths).toEqual([]);
-
-    // Wikidata does not know the death yet: the date is asked.
-    const late = "https://fr.wikipedia.org/wiki/Pas_encore";
-    expect((await post(1, { wikiUrl: late })).json.error).toBe("death_date_needed");
-    expect((await post(1, { wikiUrl: late, deathDate: "2027-05-03" })).json.error).toBe("invalid_date");
-    expect((await post(1, { wikiUrl: late, deathDate: "2027-05-01" })).status).toBe(200);
-  });
-
-  it("records a death reported by hand like a death found on Wikidata", async () => {
-    await addPerson(1, "Doyenne", "1930-03-01", "https://fr.wikipedia.org/wiki/Doyenne");
-    await addPerson(1, "Cadet", "1950-06-01");
-    const { json } = await call(1, "GET", "/games/2027");
-    const [cadet, doyenne] = [json.people.find((p) => p.name === "Cadet")!, json.people.find((p) => p.name === "Doyenne")!];
-    await call(2, "PUT", `/games/2027/bets/${doyenne.id}`, { stake: 3 });
-    now = new Date("2027-05-02T07:00:00Z");
-
-    // "Signaler le décès" on a card.
-    await call(1, "POST", `/games/2027/people/${cadet.id}/death`, { deathDate: "2027-05-01" });
-    expect(sent).toHaveLength(1);
-    expect(sent[0]!.text).toContain("Décès de <b>Cadet</b>");
-
-    // The candle button with the Wikipedia page of someone in the list.
-    const post = (body: object) => call(1, "POST", "/games/2027/external-deaths", body);
-    expect((await post({ wikiUrl: "https://fr.wikipedia.org/wiki/Doyenne" })).json.error).toBe("death_date_needed");
-    const res = await post({ wikiUrl: "https://fr.wikipedia.org/wiki/Doyenne", deathDate: "2027-05-01" });
-    expect(res.json.people.find((p) => p.name === "Doyenne")!.deathDate).toBe("2027-05-01");
-    expect(res.json.externalDeaths).toEqual([]);
-    expect(sent).toHaveLength(2);
-    expect(sent[1]!.text).toContain("Décès de <b>Doyenne</b>");
-    expect(sent[1]!.text).toContain("Joueur 2 : +");
-    expect(sent[1]!.text).toContain("<i>Intro de Doyenne.</i>");
-    expect((await call(2, "GET", "/games/2027")).json.me.unseenDeaths).toContain(doyenne.id);
-    expect((await post({ wikiUrl: "https://fr.wikipedia.org/wiki/Doyenne" })).json.error).toBe("person_died");
-  });
-
-  it("counts down the days left to bet at midnight, from January 1st to 15th", async () => {
-    now = new Date("2026-12-20T12:00:00Z");
-    await addPerson(1, "Doyenne", "1930-03-01"); // prepares the 2027 game in this chat
-
-    now = new Date("2026-12-30T23:00:00Z"); // December 31st, midnight in Paris
+    now = new Date("2026-12-30T23:00:00Z"); // December 31st
     expect(await sendCountdown(env, deps)).toBe(0);
 
     now = new Date("2026-12-31T23:00:05Z"); // January 1st
     expect(await sendCountdown(env, deps)).toBe(1);
-    expect(sent[0]!.chatId).toBe(CHAT_ID);
-    expect(sent[0]!.text).toContain("bienvenue dans le Nécroloto 2027");
-    expect(sent[0]!.text).toContain("Il vous reste 15 jours pour dépenser vos 💀 ou les redistribuer !");
-    expect(sent[0]!.button).toEqual({
-      text: "Ouvrir le Nécroloto",
-      url: `https://t.me/test_bot/app?startapp=${CHAT_ID}`,
-    });
+    expect(sent[1]!.text).toContain("bienvenue dans le Nécroloto 2027");
+    expect(sent[1]!.text).toContain("Il vous reste 15 jours pour dépenser vos 💀 ou les redistribuer !");
 
     await setAnnounceThread(env.DB, CHAT_ID, 42);
     now = new Date("2027-01-01T23:00:05Z"); // January 2nd
     await sendCountdown(env, deps);
-    expect(sent[1]!.text).toBe(
+    expect(sent[2]!.text).toBe(
       "Ne soyez pas en Petretard sur votre Nécroloto ! Il vous reste 14 jours pour dépenser vos 💀 ou les redistribuer !",
     );
-    expect(sent[1]!.threadId).toBe(42);
+    expect(sent[2]!.threadId).toBe(42);
 
     now = new Date("2027-01-14T23:00:05Z"); // January 15th
     await sendCountdown(env, deps);
-    expect(sent[2]!.text).toContain("Il vous reste 1 jour pour");
+    expect(sent[3]!.text).toContain("Il vous reste 1 jour pour");
 
     now = new Date("2027-01-15T23:00:05Z"); // January 16th: bets are frozen
     expect(await sendCountdown(env, deps)).toBe(0);

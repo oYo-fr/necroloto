@@ -1,53 +1,30 @@
 import { useState } from "preact/hooks";
-import type { GameResponse } from "../../src/shared/api";
-import { ApiError } from "./api";
 import type { Actions } from "./app";
 
 /**
- * Round button with a candle, bottom right: announces a death from a Wikipedia page, of
- * someone outside the list or in it (then like "Signaler le décès").
+ * Round button with a candle, bottom right: announces a death from a Wikipedia page, once
+ * Wikidata knows it, whether the person is in the group's lists or not.
  */
-export function AnnounceDeathButton(props: { actions: Actions; onAnnounced(state: GameResponse, wikiUrl: string): void }) {
+export function AnnounceDeathButton(props: { actions: Actions }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button class="fab" aria-label="Annoncer un décès" title="Annoncer un décès" onClick={() => setOpen(true)}>
         🕯️
       </button>
-      {open && (
-        <AnnounceDeathDialog
-          actions={props.actions}
-          onClose={() => setOpen(false)}
-          onAnnounced={(state, wikiUrl) => {
-            setOpen(false);
-            props.onAnnounced(state, wikiUrl);
-          }}
-        />
-      )}
+      {open && <AnnounceDeathDialog actions={props.actions} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function AnnounceDeathDialog(props: { actions: Actions; onClose(): void; onAnnounced(state: GameResponse, wikiUrl: string): void }) {
+function AnnounceDeathDialog(props: { actions: Actions; onClose(): void }) {
   const { actions } = props;
   const [wikiUrl, setWikiUrl] = useState("");
-  const [deathDate, setDeathDate] = useState("");
-  // Asked only when Wikidata does not know the death yet.
-  const [needDate, setNeedDate] = useState(false);
 
   async function submit(e: Event) {
     e.preventDefault();
-    let state: GameResponse | null = null;
-    await actions.run(async () => {
-      try {
-        state = await actions.game.announceDeath(wikiUrl.trim(), needDate ? deathDate : undefined);
-        return state;
-      } catch (err) {
-        if (err instanceof ApiError && err.code === "death_date_needed") setNeedDate(true);
-        throw err;
-      }
-    });
-    if (state) props.onAnnounced(state, wikiUrl.trim());
+    // The announcement comes back with the new state, and its windows open like any other.
+    if (await actions.run(() => actions.game.announceDeath(wikiUrl.trim()))) props.onClose();
   }
 
   return (
@@ -57,7 +34,7 @@ function AnnounceDeathDialog(props: { actions: Actions; onClose(): void; onAnnou
           🕯️
         </div>
         <h2>Annoncer un décès</h2>
-        <p class="hint">Le groupe sera prévenu. Pour une People de la liste, c'est comme « Signaler le décès ».</p>
+        <p class="hint">Le décès doit être confirmé par Wikidata. Le groupe sera prévenu.</p>
         <form class="editor" onSubmit={submit}>
           <label>
             Page Wikipédia
@@ -70,12 +47,6 @@ function AnnounceDeathDialog(props: { actions: Actions; onClose(): void; onAnnou
               onInput={(e) => setWikiUrl(e.currentTarget.value)}
             />
           </label>
-          {needDate && (
-            <label>
-              Date du décès
-              <input type="date" required value={deathDate} onInput={(e) => setDeathDate(e.currentTarget.value)} />
-            </label>
-          )}
           <div class="row end">
             <button type="button" class="link" onClick={props.onClose}>
               Annuler

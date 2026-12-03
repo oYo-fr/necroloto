@@ -1,41 +1,64 @@
-import { canRecordDeath, todayIn } from "../engine/index.js";
+import { todayIn } from "../engine/index.js";
 import * as db from "./db.js";
-import { recordDeaths } from "./deaths.js";
+import { recordDeath } from "./deaths.js";
 import type { Deps } from "./deps.js";
 import type { Env } from "./env.js";
 
 /**
- * Periodic check (every 15 minutes): records the deaths Wikidata knows about and announces them in each group.
- * Next year's games are checked too (a death before they start removes the person), and
- * the previous year's in January, for late Wikidata updates.
+ * Periodic check (every 15 minutes): finds on Wikidata the deaths of people still alive in
+ * any game of any group, past, current or next year's, then records and announces each
+ * death once per group (see recordDeath). Returns the deaths announced.
  */
 export async function checkDeaths(env: Env, deps: Deps): Promise<number> {
   const today = todayIn(env.TIME_ZONE, deps.now());
-  const year = Number(today.slice(0, 4));
-  const years = today.slice(5, 7) === "01" ? [year - 1, year, year + 1] : [year, year + 1];
-
-  const games = new Map((await db.listGamesOfYears(env.DB, years)).map((g) => [g.id, g]));
-  await resolveWikidataIds(env, deps, [...games.keys()]);
-  const alive = await db.listAliveWithWikidata(env.DB, [...games.keys()]);
+  await resolveWikidataIds(env, deps);
+  const alive = await db.listAliveWatched(env.DB);
   if (alive.length === 0) return 0;
   const deaths = await deps.fetchDeathDates([...new Set(alive.map((p) => p.wikidata_id!))]);
 
-  const byGame = new Map<number, { person: db.PersonRow; date: string }[]>();
-  for (const person of alive) {
-    const date = deaths.get(person.wikidata_id!);
-    const game = games.get(person.game_id)!;
-    if (!date || !canRecordDeath(db.gameConfig(game), today, db.toPerson(person), date).ok) continue;
-    byGame.set(game.id, [...(byGame.get(game.id) ?? []), { person, date }]);
+  // One death per group and person, whatever the games the person is in.
+  const found = new Map<string, { chatId: number; date: string; rows: db.PersonRow[] }>();
+  for (const row of alive) {
+    const date = deaths.get(row.wikidata_id!);
+    if (!date || date > today || date < row.birth_date) continue;
+    const key = `${row.chat_id}:${row.wikidata_id}`;
+    const death = found.get(key) ?? { chatId: row.chat_id, date, rows: [] };
+    death.rows.push(row);
+    found.set(key, death);
   }
+  if (found.size === 0) return 0;
 
-  let sent = 0;
-  for (const [gameId, found] of byGame) sent += await recordDeaths(env, deps, games.get(gameId)!, found, today);
-  return sent;
+  // Wikipedia intros and pictures for all the deaths at once.
+  const urls = [...new Set([...found.values()].flatMap((d) => d.rows.map((r) => r.wiki_url).filter((u) => u !== null)))];
+  const summaries = await deps.fetchSummaries(urls).catch((err) => {
+    console.error("Could not fetch Wikipedia summaries", err);
+    return new Map();
+  });
+
+  let announced = 0;
+  for (const { chatId, date, rows } of found.values()) {
+    const qid = rows[0]!.wikidata_id!;
+    if (await db.findDeathNews(env.DB, chatId, qid)) continue;
+    // The most recent game has the most up-to-date name and link.
+    const latest = rows.reduce((a, b) => (b.game_id > a.game_id ? b : a));
+    const url = rows.find((r) => r.wiki_url)?.wiki_url ?? null;
+    const facts = {
+      wikidataId: qid,
+      name: latest.name,
+      birthDate: latest.birth_date,
+      deathDate: date,
+      wikiUrl: url,
+      summary: url ? (summaries.get(url) ?? null) : null,
+    };
+    await recordDeath(env, deps, chatId, facts, rows, today, null);
+    announced++;
+  }
+  return announced;
 }
 
 /** Finds the Wikidata id of people who only have a Wikipedia link, so they are watched too. */
-async function resolveWikidataIds(env: Env, deps: Deps, gameIds: number[]) {
-  const missing = await db.listMissingWikidata(env.DB, gameIds);
+async function resolveWikidataIds(env: Env, deps: Deps) {
+  const missing = await db.listMissingWikidata(env.DB);
   if (missing.length === 0) return;
   try {
     const found = await deps.lookupWikipediaMany([...new Set(missing.map((p) => p.wiki_url!))]);

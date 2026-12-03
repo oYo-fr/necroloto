@@ -41,14 +41,10 @@ export function gameApi(year: number) {
     load: () => request<GameResponse>("GET", base),
     addPerson: (form: PersonForm) => request<GameResponse>("POST", `${base}/people`, form),
     editPerson: (id: number, form: PersonForm) => request<GameResponse>("PATCH", `${base}/people/${id}`, form),
-    recordDeath: (id: number, deathDate: string) =>
-      request<GameResponse>("POST", `${base}/people/${id}/death`, { deathDate }),
     setBet: (personId: number, stake: number) => request<GameResponse>("PUT", `${base}/bets/${personId}`, { stake }),
     claim: (playerId: number) => request<GameResponse>("POST", `${base}/players/${playerId}/claim`),
-    markDeathsSeen: (seen: { personIds?: number[]; externalIds?: number[] }) =>
-      request<{ ok: true }>("POST", `${base}/deaths/seen`, seen),
-    announceDeath: (wikiUrl: string, deathDate?: string) =>
-      request<GameResponse>("POST", `${base}/external-deaths`, { wikiUrl, deathDate }),
+    markDeathsSeen: (newsIds: number[]) => request<{ ok: true }>("POST", `${base}/deaths/seen`, { newsIds }),
+    announceDeath: (wikiUrl: string) => request<GameResponse>("POST", `${base}/deaths`, { wikiUrl }),
   };
 }
 
@@ -61,21 +57,20 @@ const messages: Record<ApiErrorCode | "network", string> = {
   not_a_member: "Vous n'êtes pas membre de ce groupe.",
   bad_request: "Informations incomplètes ou invalides.",
   not_found: "Introuvable.",
-  duplicate_person: "Cette People est déjà dans la liste.",
+  duplicate_person: "Ce People est déjà dans la liste.",
   not_in_launch_phase: "Les People et les paris ne se modifient que jusqu'au 15 janvier.",
-  person_died: "Cette People est décédée : elle et ses paris ne sont plus modifiables.",
-  person_died_before_game: "Cette People est décédée avant le début de la partie.",
+  person_died: "Ce People est décédé : lui et ses paris ne sont plus modifiables, et il ne peut pas être ajouté.",
+  person_died_before_game: "Ce People est décédé avant le début de la partie.",
   invalid_stake: "Mise invalide.",
   over_budget: "Budget dépassé.",
-  unknown_person: "People inconnue.",
-  invalid_date: "Date invalide.",
-  death_outside_game: "Seuls les décès survenus pendant l'année de la partie comptent.",
+  unknown_person: "People inconnu.",
+  invalid_date: "Date de décès invalide, ou décès trop ancien pour être annoncé.",
   year_unavailable: "Cette année n'est pas disponible.",
   already_player: "Vous avez déjà vos propres paris dans cette partie.",
   not_claimable: "Ce joueur est déjà associé à un membre du groupe.",
   wiki_not_found: "Page Wikipédia introuvable (ou sans fiche Wikidata).",
   already_announced: "Ce décès a déjà été annoncé.",
-  death_date_needed: "Wikipédia ne connaît pas encore la date du décès : indiquez-la.",
+  death_not_confirmed: "Wikidata ne confirme pas encore ce décès : réessayez un peu plus tard.",
 };
 
 export function errorMessage(err: unknown): string {

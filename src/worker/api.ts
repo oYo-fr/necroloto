@@ -2,21 +2,18 @@ import { Hono, type Context } from "hono";
 import {
   canAddPerson,
   canEditPerson,
-  canRecordDeath,
   canSetBet,
   todayIn,
   type IsoDate,
   type RuleCheck,
 } from "../engine/index.js";
-import type { ApiErrorCode, ExternalDeathView, GameResponse, GamesResponse } from "../shared/api.js";
+import type { ApiErrorCode, DeathNews, GameResponse, GamesResponse } from "../shared/api.js";
 import { isImportedPlayer } from "../shared/api.js";
 import { displayName, verifyInitData, type TelegramUser } from "./auth.js";
-import { announce } from "./announce.js";
 import * as db from "./db.js";
-import { recordDeaths } from "./deaths.js";
+import { recordDeath, toDeathNews } from "./deaths.js";
 import type { Deps } from "./deps.js";
 import type { Env } from "./env.js";
-import { externalDeathText } from "./messages.js";
 import { buildGameState } from "./state.js";
 import { parseWikipediaUrl } from "./wikidata.js";
 
@@ -28,7 +25,7 @@ type AppEnv = {
 /** Deaths recorded longer ago than this are not announced in the Mini App any more. */
 const DEATH_NEWS_MS = 30 * 24 * 3600 * 1000;
 
-/** Someone outside the list can be announced dead until this long after their death. */
+/** Someone outside every list can be announced dead until this long after their death. */
 const EXTERNAL_DEATH_MAX_AGE_MS = 60 * 24 * 3600 * 1000;
 
 /** A membership check stays valid this long before Telegram is asked again. */
@@ -62,6 +59,9 @@ function parseId(value: string | undefined): number | null {
 
 const currentYear = (today: IsoDate) => Number(today.slice(0, 4));
 
+/** Next year's game opens on December 1st. */
+const nextYearOpen = (today: IsoDate) => today.slice(5, 7) === "12";
+
 export function createApi(deps: Deps) {
   const api = new Hono<AppEnv>();
 
@@ -91,10 +91,11 @@ export function createApi(deps: Deps) {
     await next();
   });
 
-  /** Years to offer: the games of the group, plus this year's and next year's. */
+  /** Years to offer: the games of the group, plus this year's, and next year's in December. */
   api.get("/games", async (c) => {
     const year = currentYear(c.var.today);
-    const years = new Set([...(await db.listGameYears(c.env.DB, c.var.chatId)), year, year + 1]);
+    const years = new Set([...(await db.listGameYears(c.env.DB, c.var.chatId)), year]);
+    if (nextYearOpen(c.var.today)) years.add(year + 1);
     return c.json({ years: [...years].sort((a, b) => b - a), currentYear: year } satisfies GamesResponse);
   });
 
@@ -110,11 +111,13 @@ export function createApi(deps: Deps) {
 
   const game = new Hono<AppEnv>();
 
-  // Past games must exist; this year's and next year's are created on first visit.
+  // Past games must exist; this year's, and next year's from December 1st, are created on first visit.
   game.use("*", async (c, next) => {
     const year = parseId(c.req.param("year"));
     const thisYear = currentYear(c.var.today);
-    if (year === null || year > thisYear + 1) return fail(c, "year_unavailable", 404);
+    if (year === null || year > thisYear + 1 || (year === thisYear + 1 && !nextYearOpen(c.var.today))) {
+      return fail(c, "year_unavailable", 404);
+    }
     const row =
       year >= thisYear
         ? await db.getOrCreateGame(c.env.DB, c.var.chatId, year)
@@ -126,40 +129,35 @@ export function createApi(deps: Deps) {
 
   async function gameState(c: Context<AppEnv>): Promise<GameResponse> {
     const g = c.var.game;
-    const since = deps.now().getTime() - DEATH_NEWS_MS;
-    const [people, bets, players, isPlayer, seen, external, seenExternal] = await Promise.all([
+    const [people, bets, players, isPlayer, news] = await Promise.all([
       db.listPeople(c.env.DB, g.id),
       db.listBets(c.env.DB, g.id),
       db.listPlayers(c.env.DB, g.id),
       db.isPlayer(c.env.DB, g.id, c.var.user.id),
-      db.listSeenDeaths(c.env.DB, g.id, c.var.user.id),
-      db.listExternalDeaths(c.env.DB, g.id, since),
-      db.listSeenExternalDeaths(c.env.DB, g.id, c.var.user.id),
+      db.listUnseenDeathNews(c.env.DB, c.var.chatId, c.var.user.id, deps.now().getTime() - DEATH_NEWS_MS),
     ]);
     const state = buildGameState(g, people, bets, players, c.var.today);
-    const recent = new Set(
-      people.filter((p) => p.death_recorded_at !== null && p.death_recorded_at >= since).map((p) => p.id),
-    );
-    const unseenDeaths = state.people
-      .filter((p) => p.deadInGame && recent.has(p.id) && !seen.has(p.id))
-      .sort((a, b) => a.deathDate!.localeCompare(b.deathDate!))
-      .map((p) => p.id);
-    const externalDeaths: ExternalDeathView[] = external.map((d) => ({
-      id: d.id,
-      name: d.name,
-      birthDate: d.birth_date,
-      deathDate: d.death_date,
-      wikiUrl: d.wiki_url,
-      wikiIntro: d.wiki_intro,
-      wikiImage: d.wiki_image,
-      announcedBy: d.announced_by_name,
-    }));
-    const unseenExternalDeaths = external.filter((d) => !seenExternal.has(d.id)).map((d) => d.id);
-    return {
-      ...state,
-      externalDeaths,
-      me: { id: c.var.user.id, isPlayer, unseenDeaths, unseenExternalDeaths },
-    };
+    const unseenDeaths: DeathNews[] = [];
+    for (const row of news) {
+      const won = (JSON.parse(row.winners_json) as { playerId: number }[]).some((w) => w.playerId === c.var.user.id);
+      unseenDeaths.push(toDeathNews(row, won && row.game_id !== null ? await rankIn(c, row.game_id) : null));
+    }
+    return { ...state, me: { id: c.var.user.id, isPlayer, unseenDeaths } };
+  }
+
+  /** The caller's place in a game's ranking (ties share a place). */
+  async function rankIn(c: Context<AppEnv>, gameId: number): Promise<DeathNews["myRank"]> {
+    const g = await db.findGameById(c.env.DB, gameId);
+    if (!g) return null;
+    const [people, bets, players] = await Promise.all([
+      db.listPeople(c.env.DB, g.id),
+      db.listBets(c.env.DB, g.id),
+      db.listPlayers(c.env.DB, g.id),
+    ]);
+    const { ranking } = buildGameState(g, people, bets, players, c.var.today);
+    const me = ranking.find((p) => p.playerId === c.var.user.id);
+    if (!me) return null;
+    return { rank: ranking.filter((p) => p.gains > me.gains).length + 1, of: ranking.length };
   }
 
   /** Validates a person form and resolves its Wikidata id from the Wikipedia link. */
@@ -210,26 +208,11 @@ export function createApi(deps: Deps) {
     if (!check.ok) return fail(c, check.error, 409);
     const form = await readPersonInput(c);
     if (!form) return fail(c, "bad_request", 400);
+    if (form.deathDate) return fail(c, "person_died", 409);
     if (await db.findDuplicate(c.env.DB, g.id, form.input.name, form.input.wikidataId, row.id)) {
       return fail(c, "duplicate_person", 409);
     }
     await db.updatePerson(c.env.DB, g.id, row.id, form.input);
-    return c.json(await gameState(c));
-  });
-
-  /**
-   * Records a death by hand, when the Wikidata check has not seen it, and announces it like
-   * that check does. A death before the game started removes the person and gives the stakes back.
-   */
-  game.post("/people/:id/death", async (c) => {
-    const g = c.var.game;
-    const row = await findPerson(c);
-    if (!row) return fail(c, "not_found", 404);
-    const body = await readJson(c);
-    if (!isIsoDate(body?.deathDate)) return fail(c, "bad_request", 400);
-    const check = canRecordDeath(db.gameConfig(g), c.var.today, db.toPerson(row), body.deathDate);
-    if (!check.ok) return fail(c, check.error, 409);
-    await recordDeaths(c.env, deps, g, [{ person: row, date: body.deathDate }], c.var.today);
     return c.json(await gameState(c));
   });
 
@@ -261,22 +244,12 @@ export function createApi(deps: Deps) {
     return c.json(await gameState(c));
   });
 
-  /** First paragraph and picture of a Wikipedia article; missing ones never block a death. */
-  async function summaryOf(url: string) {
-    try {
-      return (await deps.fetchSummaries([url])).get(url) ?? null;
-    } catch (err) {
-      console.error("Could not fetch the Wikipedia summary", err);
-      return null;
-    }
-  }
-
   /**
-   * Announces the death of someone who is not in the list, from their Wikipedia link. When
-   * Wikidata does not know the death yet, the caller gives the date (`death_date_needed`).
+   * The candle button: announces a death from a Wikipedia link, once Wikidata knows it.
+   * Same path as the periodic check, whether the person is in the group's lists or not.
    */
-  game.post("/external-deaths", async (c) => {
-    const g = c.var.game;
+  game.post("/deaths", async (c) => {
+    const chatId = c.var.chatId;
     const body = await readJson(c);
     const url = typeof body?.wikiUrl === "string" ? body.wikiUrl.trim() : "";
     const page = parseWikipediaUrl(url);
@@ -289,62 +262,42 @@ export function createApi(deps: Deps) {
       return fail(c, "wiki_not_found", 404);
     }
     if (!wiki) return fail(c, "wiki_not_found", 404);
-    const deathDate = wiki.deathDate ?? (isIsoDate(body?.deathDate) ? body.deathDate : null);
+    if (!wiki.deathDate) return fail(c, "death_not_confirmed", 409);
+    const deathDate = wiki.deathDate;
+    if (await db.findDeathNews(c.env.DB, chatId, wiki.wikidataId)) return fail(c, "already_announced", 409);
 
-    // Someone in the list: same as "Signaler le décès" on their card.
-    const inList = (await db.listPeople(c.env.DB, g.id)).find(
-      (p) => p.wikidata_id === wiki.wikidataId || p.wiki_url === url,
-    );
-    if (inList) {
-      if (inList.death_date) return fail(c, "person_died", 409);
-      if (!deathDate) return fail(c, "death_date_needed", 409);
-      const check = canRecordDeath(db.gameConfig(g), c.var.today, db.toPerson(inList), deathDate);
-      if (!check.ok) return fail(c, check.error, 409);
-      await recordDeaths(c.env, deps, g, [{ person: inList, date: deathDate }], c.var.today);
-      return c.json(await gameState(c));
-    }
-
-    if (await db.findExternalDeath(c.env.DB, g.id, wiki.wikidataId)) return fail(c, "already_announced", 409);
-    if (!deathDate) return fail(c, "death_date_needed", 409);
-    // Only recent deaths: this is news, not an obituary archive.
+    const rows = await db.listPersonInChat(c.env.DB, chatId, wiki.wikidataId, url);
+    const alive = rows.filter((r) => r.death_date === null);
+    // Already recorded dead, before announcements existed.
+    if (rows.length > 0 && alive.length === 0) return fail(c, "already_announced", 409);
+    // Outside every list, only recent deaths: this is news, not an obituary archive.
     const oldest = new Date(deps.now().getTime() - EXTERNAL_DEATH_MAX_AGE_MS).toISOString().slice(0, 10);
-    if (deathDate > c.var.today || deathDate < oldest || (wiki.birthDate && deathDate < wiki.birthDate)) {
-      return fail(c, "invalid_date", 409);
-    }
+    if (deathDate > c.var.today || (alive.length === 0 && deathDate < oldest)) return fail(c, "invalid_date", 409);
 
-    const summary = await summaryOf(url);
-    const death = {
-      game_id: g.id,
-      name: wiki.name ?? page.title,
-      birth_date: wiki.birthDate,
-      death_date: deathDate,
-      wiki_url: url,
-      wikidata_id: wiki.wikidataId,
-      wiki_intro: summary?.intro ?? null,
-      wiki_image: summary?.image ?? null,
-      announced_by: c.var.user.id,
-      announced_by_name: displayName(c.var.user),
-      recorded_at: deps.now().getTime(),
-    };
-    const id = await db.insertExternalDeath(c.env.DB, death);
-    // The announcer has seen it; the others get it in the group and in the Mini App.
-    await db.markExternalDeathsSeen(c.env.DB, g.id, c.var.user.id, [id]);
-    await announce(c.env, deps, g.chat_id, externalDeathText(death)).catch((err) =>
-      console.error("Could not announce the external death", err),
+    const summary = await deps.fetchSummaries([url]).then(
+      (found) => found.get(url) ?? null,
+      (err) => {
+        console.error("Could not fetch the Wikipedia summary", err);
+        return null;
+      },
     );
+    const facts = {
+      wikidataId: wiki.wikidataId,
+      name: alive[0]?.name ?? wiki.name ?? page.title,
+      birthDate: alive[0]?.birth_date ?? wiki.birthDate,
+      deathDate,
+      wikiUrl: url,
+      summary,
+    };
+    await recordDeath(c.env, deps, chatId, facts, alive, c.var.today, displayName(c.var.user));
     return c.json(await gameState(c));
   });
 
   /** The caller has seen these deaths announced: the Mini App will not show them again. */
   game.post("/deaths/seen", async (c) => {
-    const body = await readJson(c);
-    const ids = (list: unknown): number[] | null =>
-      list === undefined ? [] : Array.isArray(list) && list.every((id) => Number.isInteger(id)) ? list : null;
-    const personIds = ids(body?.personIds);
-    const externalIds = ids(body?.externalIds);
-    if (!personIds || !externalIds) return fail(c, "bad_request", 400);
-    await db.markDeathsSeen(c.env.DB, c.var.game.id, c.var.user.id, personIds);
-    await db.markExternalDeathsSeen(c.env.DB, c.var.game.id, c.var.user.id, externalIds);
+    const ids = (await readJson(c))?.newsIds;
+    if (!Array.isArray(ids) || !ids.every((id) => Number.isInteger(id))) return fail(c, "bad_request", 400);
+    await db.markDeathNewsSeen(c.env.DB, c.var.chatId, c.var.user.id, ids as number[]);
     return c.json({ ok: true });
   });
 

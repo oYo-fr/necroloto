@@ -1,4 +1,7 @@
 import type { Bet, GameConfig, IsoDate, Person } from "../engine/index.js";
+import type { NewsPlayer } from "../shared/api.js";
+
+export type { NewsPlayer };
 
 export interface GameRow {
   id: number;
@@ -17,9 +20,6 @@ export interface PersonRow {
   wiki_url: string | null;
   wikidata_id: string | null;
   added_by: number;
-  death_recorded_at: number | null;
-  wiki_intro: string | null;
-  wiki_image: string | null;
 }
 
 export interface PlayerRow {
@@ -65,6 +65,10 @@ export async function getOrCreateGame(
   return game!;
 }
 
+export function findGameById(db: D1Database, id: number): Promise<GameRow | null> {
+  return db.prepare("SELECT * FROM games WHERE id = ?1").bind(id).first<GameRow>();
+}
+
 export function findGame(db: D1Database, chatId: number, year: number): Promise<GameRow | null> {
   return db
     .prepare("SELECT * FROM games WHERE chat_id = ?1 AND year = ?2")
@@ -80,13 +84,15 @@ export async function listGameYears(db: D1Database, chatId: number): Promise<num
   return results.map((r) => r.year);
 }
 
-export async function listGamesOfYears(db: D1Database, years: number[]): Promise<GameRow[]> {
-  const marks = years.map((_, i) => `?${i + 1}`).join(", ");
-  const { results } = await db
-    .prepare(`SELECT * FROM games WHERE year IN (${marks})`)
-    .bind(...years)
-    .all<GameRow>();
+export async function listChatGames(db: D1Database, chatId: number): Promise<GameRow[]> {
+  const { results } = await db.prepare("SELECT * FROM games WHERE chat_id = ?1").bind(chatId).all<GameRow>();
   return results;
+}
+
+/** Groups that play: they have at least one game. */
+export async function listChats(db: D1Database): Promise<number[]> {
+  const { results } = await db.prepare("SELECT DISTINCT chat_id FROM games").all<{ chat_id: number }>();
+  return results.map((r) => r.chat_id);
 }
 
 // --- People --------------------------------------------------------------
@@ -145,28 +151,8 @@ export async function updatePerson(
   return row!;
 }
 
-export async function setDeathDate(db: D1Database, personId: number, deathDate: IsoDate, nowMs: number) {
-  await db
-    .prepare("UPDATE people SET death_date = ?2, death_recorded_at = ?3 WHERE id = ?1 AND death_date IS NULL")
-    .bind(personId, deathDate, nowMs)
-    .run();
-}
-
-/** People of the game whose death the user has already seen announced in the Mini App. */
-export async function listSeenDeaths(db: D1Database, gameId: number, userId: number): Promise<Set<number>> {
-  const { results } = await db
-    .prepare("SELECT person_id FROM deaths_seen WHERE game_id = ?1 AND user_id = ?2")
-    .bind(gameId, userId)
-    .all<{ person_id: number }>();
-  return new Set(results.map((r) => r.person_id));
-}
-
-export async function markDeathsSeen(db: D1Database, gameId: number, userId: number, personIds: number[]) {
-  if (personIds.length === 0) return;
-  const insert = db.prepare(
-    "INSERT OR IGNORE INTO deaths_seen (game_id, user_id, person_id) VALUES (?1, ?2, ?3)",
-  );
-  await db.batch(personIds.map((id) => insert.bind(gameId, userId, id)));
+export async function setDeathDate(db: D1Database, personId: number, deathDate: IsoDate) {
+  await db.prepare("UPDATE people SET death_date = ?2 WHERE id = ?1").bind(personId, deathDate).run();
 }
 
 /** Removes a person and the bets on them, whose stakes go back to the players. */
@@ -195,30 +181,38 @@ export async function findDuplicate(
   return row !== null;
 }
 
-/** Alive people of the given games who have a Wikidata id, for the death check. */
-export async function listAliveWithWikidata(db: D1Database, gameIds: number[]): Promise<PersonRow[]> {
-  if (gameIds.length === 0) return [];
-  const marks = gameIds.map((_, i) => `?${i + 1}`).join(", ");
+/** Alive people with a Wikidata id, of every game of every group: the death check watches them. */
+export async function listAliveWatched(db: D1Database): Promise<(PersonRow & { chat_id: number })[]> {
   const { results } = await db
     .prepare(
-      `SELECT * FROM people WHERE game_id IN (${marks})
-       AND death_date IS NULL AND wikidata_id IS NOT NULL`,
+      `SELECT p.*, g.chat_id FROM people p JOIN games g ON g.id = p.game_id
+       WHERE p.death_date IS NULL AND p.wikidata_id IS NOT NULL`,
     )
-    .bind(...gameIds)
-    .all<PersonRow>();
+    .all<PersonRow & { chat_id: number }>();
   return results;
 }
 
 /** Alive people with a Wikipedia link but no Wikidata id yet (imported, or lookup failed). */
-export async function listMissingWikidata(db: D1Database, gameIds: number[]): Promise<PersonRow[]> {
-  if (gameIds.length === 0) return [];
-  const marks = gameIds.map((_, i) => `?${i + 1}`).join(", ");
+export async function listMissingWikidata(db: D1Database): Promise<PersonRow[]> {
+  const { results } = await db
+    .prepare("SELECT * FROM people WHERE death_date IS NULL AND wikidata_id IS NULL AND wiki_url IS NOT NULL")
+    .all<PersonRow>();
+  return results;
+}
+
+/** The rows of one person in every game of a group, found by Wikidata id or Wikipedia link. */
+export async function listPersonInChat(
+  db: D1Database,
+  chatId: number,
+  wikidataId: string,
+  wikiUrl: string | null,
+): Promise<PersonRow[]> {
   const { results } = await db
     .prepare(
-      `SELECT * FROM people WHERE game_id IN (${marks})
-       AND death_date IS NULL AND wikidata_id IS NULL AND wiki_url IS NOT NULL`,
+      `SELECT p.* FROM people p JOIN games g ON g.id = p.game_id
+       WHERE g.chat_id = ?1 AND (p.wikidata_id = ?2 OR (?3 IS NOT NULL AND p.wiki_url = ?3))`,
     )
-    .bind(...gameIds)
+    .bind(chatId, wikidataId, wikiUrl)
     .all<PersonRow>();
   return results;
 }
@@ -341,81 +335,102 @@ export async function setAnnounceThread(db: D1Database, chatId: number, threadId
     .run();
 }
 
-export async function setWikiSummary(db: D1Database, personId: number, intro: string | null, image: string | null) {
-  await db.prepare("UPDATE people SET wiki_intro = ?2, wiki_image = ?3 WHERE id = ?1").bind(personId, intro, image).run();
-}
+// --- Death announcements ------------------------------------------------
 
-// --- Deaths of people outside the list -------------------------------------
-
-export interface ExternalDeathRow {
+export interface DeathNewsRow {
   id: number;
-  game_id: number;
+  chat_id: number;
+  wikidata_id: string;
   name: string;
   birth_date: IsoDate | null;
   death_date: IsoDate;
-  wiki_url: string;
-  wikidata_id: string;
+  wiki_url: string | null;
   wiki_intro: string | null;
   wiki_image: string | null;
-  announced_by: number;
-  announced_by_name: string;
+  game_id: number | null;
+  provisional: number;
+  winners_json: string;
+  early_json: string;
+  late_json: string;
+  announced_by_name: string | null;
   recorded_at: number;
 }
 
-/** External deaths of the game recorded since `sinceMs`, oldest death first. */
-export async function listExternalDeaths(db: D1Database, gameId: number, sinceMs: number): Promise<ExternalDeathRow[]> {
-  const { results } = await db
-    .prepare("SELECT * FROM external_deaths WHERE game_id = ?1 AND recorded_at >= ?2 ORDER BY death_date, id")
-    .bind(gameId, sinceMs)
-    .all<ExternalDeathRow>();
-  return results;
-}
-
-export async function findExternalDeath(db: D1Database, gameId: number, wikidataId: string) {
+export function findDeathNews(db: D1Database, chatId: number, wikidataId: string) {
   return db
-    .prepare("SELECT id FROM external_deaths WHERE game_id = ?1 AND wikidata_id = ?2")
-    .bind(gameId, wikidataId)
-    .first<{ id: number }>();
+    .prepare("SELECT * FROM death_news WHERE chat_id = ?1 AND wikidata_id = ?2")
+    .bind(chatId, wikidataId)
+    .first<DeathNewsRow>();
 }
 
-export async function insertExternalDeath(db: D1Database, row: Omit<ExternalDeathRow, "id">): Promise<number> {
+export async function insertDeathNews(db: D1Database, row: Omit<DeathNewsRow, "id">): Promise<DeathNewsRow> {
   const inserted = await db
     .prepare(
-      `INSERT INTO external_deaths
-         (game_id, name, birth_date, death_date, wiki_url, wikidata_id, wiki_intro, wiki_image,
-          announced_by, announced_by_name, recorded_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11) RETURNING id`,
+      `INSERT INTO death_news
+         (chat_id, wikidata_id, name, birth_date, death_date, wiki_url, wiki_intro, wiki_image, game_id,
+          provisional, winners_json, early_json, late_json, announced_by_name, recorded_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15) RETURNING *`,
     )
     .bind(
-      row.game_id,
+      row.chat_id,
+      row.wikidata_id,
       row.name,
       row.birth_date,
       row.death_date,
       row.wiki_url,
-      row.wikidata_id,
       row.wiki_intro,
       row.wiki_image,
-      row.announced_by,
+      row.game_id,
+      row.provisional,
+      row.winners_json,
+      row.early_json,
+      row.late_json,
       row.announced_by_name,
       row.recorded_at,
     )
-    .first<{ id: number }>();
-  return inserted!.id;
+    .first<DeathNewsRow>();
+  return inserted!;
 }
 
-export async function listSeenExternalDeaths(db: D1Database, gameId: number, userId: number): Promise<Set<number>> {
+/** Announcements of the group recorded since `sinceMs` that the user has not seen, oldest death first. */
+export async function listUnseenDeathNews(
+  db: D1Database,
+  chatId: number,
+  userId: number,
+  sinceMs: number,
+): Promise<DeathNewsRow[]> {
   const { results } = await db
-    .prepare("SELECT death_id FROM external_deaths_seen WHERE game_id = ?1 AND user_id = ?2")
-    .bind(gameId, userId)
-    .all<{ death_id: number }>();
-  return new Set(results.map((r) => r.death_id));
+    .prepare(
+      `SELECT * FROM death_news n WHERE chat_id = ?1 AND recorded_at >= ?3
+       AND NOT EXISTS (SELECT 1 FROM death_news_seen s WHERE s.news_id = n.id AND s.user_id = ?2)
+       ORDER BY death_date, id`,
+    )
+    .bind(chatId, userId, sinceMs)
+    .all<DeathNewsRow>();
+  return results;
 }
 
-export async function markExternalDeathsSeen(db: D1Database, gameId: number, userId: number, ids: number[]) {
+export async function markDeathNewsSeen(db: D1Database, chatId: number, userId: number, ids: number[]) {
   if (ids.length === 0) return;
   const insert = db.prepare(
-    `INSERT OR IGNORE INTO external_deaths_seen (game_id, user_id, death_id)
-     SELECT ?1, ?2, id FROM external_deaths WHERE id = ?3 AND game_id = ?1`,
+    `INSERT OR IGNORE INTO death_news_seen (news_id, user_id)
+     SELECT id, ?2 FROM death_news WHERE id = ?3 AND chat_id = ?1`,
   );
-  await db.batch(ids.map((id) => insert.bind(gameId, userId, id)));
+  await db.batch(ids.map((id) => insert.bind(chatId, userId, id)));
+}
+
+/** Bets on one person row, with the player's name. */
+export async function listBetsOnPerson(
+  db: D1Database,
+  personId: number,
+): Promise<{ user_id: number; stake: number; name: string | null }[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT b.user_id, b.stake, pl.name FROM bets b
+       LEFT JOIN players pl ON pl.game_id = b.game_id AND pl.user_id = b.user_id
+       WHERE b.person_id = ?1`,
+    )
+    .bind(personId)
+    .all<{ user_id: number; stake: number; name: string | null }>();
+  return results;
 }
