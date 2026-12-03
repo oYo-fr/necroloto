@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { RetroView } from "../../src/shared/api";
 import { Notice, pick, Rain, SHAME_RAIN, useCountUp, WIN_RAIN } from "./death-popups";
+import { playerPhoto } from "./api";
 import { fmtPoints } from "./format";
 import { haptic } from "./telegram";
 
@@ -256,7 +257,7 @@ function Podium(props: { retro: RetroView; meId: number; onNext(): void }) {
                     👑
                   </span>
                 )}
-                <span class="podium-avatar">{initials(player.name)}</span>
+                <PlayerPhoto playerId={player.playerId} initials={initials(player.name)} />
                 <span class="podium-name">{player.name}</span>
                 <span class="podium-gains">{fmtPoints(player.gains)} 👼</span>
               </div>
@@ -273,5 +274,18 @@ function Podium(props: { retro: RetroView; meId: number; onNext(): void }) {
         </button>
       </div>
     </div>
+  );
+}
+
+/** A player's Telegram photo, or their initials while it loads or if they have none. */
+function PlayerPhoto(props: { playerId: number; initials: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    playerPhoto(props.playerId).then((u) => live && setUrl(u));
+    return () => void (live = false);
+  }, [props.playerId]);
+  return (
+    <span class="podium-avatar">{url ? <img src={url} alt="" /> : props.initials}</span>
   );
 }

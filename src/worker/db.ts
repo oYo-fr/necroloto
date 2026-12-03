@@ -304,6 +304,18 @@ export async function isPlayer(db: D1Database, gameId: number, userId: number): 
 }
 
 /** Gives an imported player (negative id) and their bets to a Telegram user. */
+/** The user played at least one game of the group. */
+export async function isPlayerInChat(db: D1Database, chatId: number, userId: number): Promise<boolean> {
+  const row = await db
+    .prepare(
+      `SELECT 1 AS found FROM players p JOIN games g ON g.id = p.game_id
+       WHERE g.chat_id = ?1 AND p.user_id = ?2 LIMIT 1`,
+    )
+    .bind(chatId, userId)
+    .first<{ found: number }>();
+  return row !== null;
+}
+
 export async function claimPlayer(db: D1Database, gameId: number, importedId: number, userId: number) {
   await db.batch([
     db.prepare("UPDATE bets SET user_id = ?3 WHERE game_id = ?1 AND user_id = ?2").bind(gameId, importedId, userId),

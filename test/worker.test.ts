@@ -155,6 +155,7 @@ describe("worker", () => {
   const deps: Deps = {
     now: () => now,
     isChatMember: async (_token, chatId, userId) => chatId === CHAT_ID && members.has(userId),
+    fetchProfilePhoto: async (_token, userId) => (userId === 1 ? (new TextEncoder().encode("jpeg of 1").buffer as ArrayBuffer) : null),
     lookupWikipedia: async (url) => {
       const person = wiki[url.split("/").pop()!];
       return person ? { ...person, deathDate: wikidataDeaths.get(person.wikidataId) ?? person.deathDate } : null;
@@ -419,6 +420,19 @@ describe("worker", () => {
     expect(await check()).toEqual({ ran: false, deaths: 0 });
     now = new Date(now.getTime() + 31_000);
     expect(await check()).toEqual({ ran: true, deaths: 0 });
+  });
+
+  it("serves the Telegram photo of the group's players only", async () => {
+    await personWithBets(2027, "Doyenne", { 1: 2, 2: 1 });
+    const photo = (userId: number, as = 2) =>
+      app.request(`/api/players/${userId}/photo`, { headers: { Authorization: `tma ${initDataFor(as, "X", now.getTime())}` } }, env);
+    const res = await photo(1);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("image/jpeg");
+    expect(await res.text()).toBe("jpeg of 1");
+    expect((await photo(2)).status).toBe(404); // no photo the bot can see
+    expect((await photo(3)).status).toBe(404); // a member, but not a player
+    expect((await photo(1, 4)).status).toBe(403); // asked from outside the group
   });
 
   it("posts announcements in the topic set with /ici", async () => {

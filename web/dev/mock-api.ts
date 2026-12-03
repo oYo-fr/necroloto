@@ -50,6 +50,7 @@ export function mockApi(): Plugin {
     fetchSummaries: (urls) => fetchSummaries(urls),
     searchWikipedia: (query) => searchWikipedia(query),
     sendMessage: async () => {},
+    fetchProfilePhoto: async () => null,
   };
   const app = createApp(deps);
 

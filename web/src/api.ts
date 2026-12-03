@@ -92,3 +92,19 @@ const messages: Record<ApiErrorCode | "network", string> = {
 export function errorMessage(err: unknown): string {
   return err instanceof ApiError ? messages[err.code] : messages.network;
 }
+
+/** Players' Telegram photos already fetched (object URLs), or null when they have none. */
+const photos = new Map<number, Promise<string | null>>();
+
+/** A player's Telegram profile photo, as a URL for <img>; null if the bot cannot see one. */
+export function playerPhoto(playerId: number): Promise<string | null> {
+  if (playerId < 0) return Promise.resolve(null);
+  let photo = photos.get(playerId);
+  if (!photo) {
+    photo = fetch(`/api/players/${playerId}/photo`, { headers: { Authorization: `tma ${tg?.initData ?? ""}` } })
+      .then(async (res) => (res.ok ? URL.createObjectURL(await res.blob()) : null))
+      .catch(() => null);
+    photos.set(playerId, photo);
+  }
+  return photo;
+}

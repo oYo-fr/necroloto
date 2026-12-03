@@ -162,6 +162,22 @@ export function createApi(deps: Deps) {
     return c.json(preview);
   });
 
+  /**
+   * A player's Telegram profile photo, for the podium. Only for players of the caller's
+   * group; the phone keeps it a day.
+   */
+  api.get("/players/:id/photo", async (c) => {
+    const userId = parseId(c.req.param("id"));
+    if (userId === null || isImportedPlayer(userId) || !(await db.isPlayerInChat(c.env.DB, c.var.chatId, userId))) {
+      return fail(c, "not_found", 404);
+    }
+    const photo = await deps.fetchProfilePhoto(c.env.TELEGRAM_BOT_TOKEN, userId).catch(() => null);
+    const cacheControl = "private, max-age=86400";
+    return photo
+      ? new Response(photo, { headers: { "Content-Type": "image/jpeg", "Cache-Control": cacheControl } })
+      : new Response(null, { status: 404, headers: { "Cache-Control": cacheControl } });
+  });
+
   /** Prefills the person form from a Wikipedia link. */
   api.get("/lookup", async (c) => {
     const url = c.req.query("url") ?? "";
