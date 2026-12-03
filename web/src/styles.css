@@ -1090,11 +1090,12 @@ button:disabled {
     font-size: 15px;
   }
 }
-.sort .legend {
-  font-size: 16px;
-  line-height: 1;
-}
-.legend.funnel {
+.codicon {
+  display: inline-flex;
   align-self: center;
   color: var(--hint);
+}
+.codicon svg {
+  width: 16px;
+  height: 16px;
 }
