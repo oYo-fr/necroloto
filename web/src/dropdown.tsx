@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 
 export interface DropdownOption<T> {
   value: T;
@@ -19,7 +19,27 @@ export function Dropdown<T extends string | number>(props: {
   onChange(value: T): void;
 }) {
   const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const current = props.options.find((o) => o.value === props.value);
+
+  // A touch anywhere else closes the menu, and only that: what was under the finger is not
+  // clicked. (A full-screen backdrop would not do: inside the sliding tabs, a fixed element
+  // only covers the strip.)
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => {
+      if (root.current?.contains(e.target as Node)) return;
+      setOpen(false);
+      const swallow = (click: Event) => {
+        click.stopPropagation();
+        click.preventDefault();
+      };
+      document.addEventListener("click", swallow, { capture: true, once: true });
+      setTimeout(() => document.removeEventListener("click", swallow, { capture: true }), 600);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
 
   function choose(value: T) {
     setOpen(false);
@@ -27,7 +47,7 @@ export function Dropdown<T extends string | number>(props: {
   }
 
   return (
-    <div class="dropdown">
+    <div class="dropdown" ref={root}>
       <button
         class={open ? "dropdown-button open" : "dropdown-button"}
         aria-haspopup="listbox"
@@ -40,7 +60,6 @@ export function Dropdown<T extends string | number>(props: {
       </button>
       {open && (
         <>
-          <div class="dropdown-backdrop" onClick={() => setOpen(false)} />
           <ul class={props.align === "left" ? "dropdown-menu left" : "dropdown-menu"} role="listbox" aria-label={props.label}>
             {props.options.map((o) => (
               <li key={o.value}>

@@ -1,11 +1,11 @@
 import filter from "@vscode/codicons/src/icons/filter.svg?raw";
-import sortPrecedence from "@vscode/codicons/src/icons/sort-precedence.svg?raw";
+import arrowDown from "@vscode/codicons/src/icons/arrow-down.svg?raw";
 
 /**
  * Icons from VS Code's Codicons (https://github.com/microsoft/vscode-codicons, CC BY 4.0,
  * © Microsoft), bundled with the app. They take the text color.
  */
-const ICONS = { filter, sort: sortPrecedence };
+const ICONS = { filter, sort: arrowDown };
 
 export function Codicon(props: { name: keyof typeof ICONS; label: string }) {
   return (

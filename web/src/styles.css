@@ -794,11 +794,6 @@ button:disabled {
   margin-top: 3px;
   transform: rotate(-135deg);
 }
-.dropdown-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 18;
-}
 .dropdown-menu {
   position: absolute;
   top: calc(100% + 6px);
