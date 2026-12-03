@@ -55,6 +55,9 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
 - Vérification à la demande : `POST /api/check` (une fois par minute au plus, table `runs`),
   bouton « Vérifier maintenant » de la fenêtre ouverte par l'entrée « Paramètres » du menu ⋮ (seule entrée qu'une Mini App
   peut y ajouter, libellé imposé par Telegram).
+- Mise à jour forcée : chaque build a une version (date du build, `__APP_VERSION__`) publiée dans
+  `/version.json` ; la Mini App la vérifie au démarrage, au retour au premier plan et toutes les
+  heures, et recharge la page si elle a changé (`web/src/version.ts`).
 - Monnaies du jeu : les mises en « 💀 » (ex. « 20 💀 »), les gains en « 👼 » ; plus de « points ».
 - 1er décembre à minuit (Paris) : « Les paris sont ouverts ! 💀 / À votre avis, qui partira en
   [année suivante] ? ».
