@@ -27,7 +27,8 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   y dépassent 20 💀 et peuvent être décimales (4,5).
 - Parties 2021, 2022 et 2023 importées de la même façon : on ne pouvait mettre qu'un jeton par People, compté
   comme 2 💀 par pari (10 paris par joueur).
-- Interface : Mini App Telegram avec onglets (People, Mes paris, Stats et classement),
+- Interface : Mini App Telegram avec onglets (🏆 classement, Mes paris, 🌟 People ; pas de titre,
+  Telegram l'affiche ; le sélecteur d'année est sur la ligne des onglets),
   plus des commandes de bot dans le groupe.
 - Langage : TypeScript.
 - Un seul pari par joueur et par People ; pour miser plus, on augmente la mise.

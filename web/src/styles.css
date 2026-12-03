@@ -42,19 +42,8 @@ input {
   color: var(--hint);
 }
 
-.title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.header h1 {
-  margin: 0;
-  font-size: 22px;
-  letter-spacing: 0.02em;
-}
 .phase {
-  margin: 4px 0 0;
+  margin: 0 0 4px;
   font-size: 13px;
   color: var(--hint);
 }
@@ -67,13 +56,15 @@ input {
   top: 0;
   z-index: 2;
   display: flex;
-  gap: 4px;
-  margin: 12px -12px;
-  padding: 8px 12px;
+  align-items: center;
+  gap: 6px;
+  margin: -12px -12px 8px;
+  padding: 10px 12px 8px;
   background: var(--bg);
 }
 .tab {
   flex: 1;
+  min-width: 0;
   padding: 8px 4px;
   border: 0;
   border-radius: 999px;
@@ -84,6 +75,16 @@ input {
 .tab.active {
   background: var(--accent);
   color: var(--accent-text);
+}
+/* The ranking and People tabs show an emoji only. */
+.tab-ranking,
+.tab-people {
+  flex: 0 0 52px;
+  font-size: 18px;
+  line-height: 1.1;
+}
+.tabs .year-button {
+  padding: 6px 10px 6px 14px;
 }
 
 .card {

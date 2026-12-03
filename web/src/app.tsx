@@ -37,10 +37,11 @@ function OtherYearText(props: { year: number; currentYear: number }) {
   return <>Partie {year} en préparation : ajoutez des People et pariez jusqu'au 15 janvier {year} inclus.</>;
 }
 
-const TABS: [Tab, string][] = [
-  ["people", "People"],
-  ["bets", "Mes paris"],
-  ["ranking", "Classement"],
+/** The tabs, left to right: id, what the tab shows, and its name for screen readers. */
+const TABS: [Tab, string, string][] = [
+  ["ranking", "🏆", "Classement"],
+  ["bets", "Mes paris", "Mes paris"],
+  ["people", "🌟", "People"],
 ];
 
 export function App() {
@@ -152,23 +153,26 @@ export function App() {
 
   return (
     <div class="app" {...pager.handlers}>
-      <header class="header">
-        <div class="title-row">
-          <h1>🕊️ Nécroloto</h1>
-          <YearPicker years={games.years} year={year!} currentYear={games.currentYear} onChange={setYear} />
-        </div>
-        {state && state.game.year !== games.currentYear && (
-          <p class={`phase phase-${state.game.phase}`}><OtherYearText year={state.game.year} currentYear={games.currentYear} /></p>
-        )}
-      </header>
-
+      {/* No title: Telegram shows the app's name just above. */}
       <nav class="tabs">
-        {TABS.map(([id, label]) => (
-          <button key={id} class={tab === id ? "tab active" : "tab"} onClick={() => showTab(id)}>
+        {TABS.map(([id, label, name]) => (
+          <button
+            key={id}
+            class={`tab tab-${id}${tab === id ? " active" : ""}`}
+            aria-label={name}
+            title={name}
+            onClick={() => showTab(id)}
+          >
             {label}
           </button>
         ))}
+        <YearPicker years={games.years} year={year!} currentYear={games.currentYear} onChange={setYear} />
       </nav>
+      {state && state.game.year !== games.currentYear && (
+        <p class={`phase phase-${state.game.phase}`}>
+          <OtherYearText year={state.game.year} currentYear={games.currentYear} />
+        </p>
+      )}
 
       {!state ? (
         <div class="screen-message">Chargement…</div>
@@ -176,9 +180,9 @@ export function App() {
         <>
           <main>
             <Pages index={tabIndex} offset={pager.offset} viewport={pager.viewport}>
-              <PeopleTab state={state} actions={actions} />
-              <MyBetsTab state={state} actions={actions} onBrowse={() => showTab("people")} />
               <RankingTab state={state} actions={actions} />
+              <MyBetsTab state={state} actions={actions} onBrowse={() => showTab("people")} />
+              <PeopleTab state={state} actions={actions} />
             </Pages>
           </main>
           <footer class="footer">Âges et NecroScores au {fmtDate(state.game.refDate)}.</footer>
