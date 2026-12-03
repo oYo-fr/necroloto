@@ -11,6 +11,7 @@ import type { ApiErrorCode, DeathNews, GameResponse, GamesResponse } from "../sh
 import { isImportedPlayer } from "../shared/api.js";
 import { displayName, verifyInitData, type TelegramUser } from "./auth.js";
 import * as db from "./db.js";
+import { checkDeaths } from "./cron.js";
 import { recordDeath, toDeathNews } from "./deaths.js";
 import type { Deps } from "./deps.js";
 import type { Env } from "./env.js";
@@ -27,6 +28,9 @@ const DEATH_NEWS_MS = 30 * 24 * 3600 * 1000;
 
 /** Someone outside every list can be announced dead until this long after their death. */
 const EXTERNAL_DEATH_MAX_AGE_MS = 60 * 24 * 3600 * 1000;
+
+/** A check asked from the Mini App runs at most this often. */
+const CHECK_GAP_MS = 60 * 1000;
 
 /** A membership check stays valid this long before Telegram is asked again. */
 const MEMBER_CACHE_MS = 24 * 3600 * 1000;
@@ -97,6 +101,16 @@ export function createApi(deps: Deps) {
     const years = new Set([...(await db.listGameYears(c.env.DB, c.var.chatId)), year]);
     if (nextYearOpen(c.var.today)) years.add(year + 1);
     return c.json({ years: [...years].sort((a, b) => b - a), currentYear: year } satisfies GamesResponse);
+  });
+
+  /**
+   * Runs the periodic check now (deaths, missing Wikidata ids and pictures), for every group,
+   * at most once a minute. `ran: false` when it ran less than a minute ago.
+   */
+  api.post("/check", async (c) => {
+    if (!(await db.claimRun(c.env.DB, "check", deps.now().getTime(), CHECK_GAP_MS))) return c.json({ ran: false, deaths: 0 });
+    const deaths = await checkDeaths(c.env, deps);
+    return c.json({ ran: true, deaths });
   });
 
   /** Prefills the person form from a Wikipedia link. */

@@ -8,7 +8,7 @@ import { fmtDate } from "./format";
 import { MyBetsTab } from "./my-bets";
 import { PeopleTab } from "./people";
 import { RankingTab } from "./ranking";
-import { haptic } from "./telegram";
+import { haptic, tg } from "./telegram";
 
 export type Tab = "people" | "bets" | "ranking";
 
@@ -40,6 +40,8 @@ export function App() {
   const [state, setState] = useState<GameResponse | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Short information at the bottom of the screen (not an error). */
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("people");
   /** Side the shown tab slides in from, after a tab change. */
@@ -80,6 +82,39 @@ export function App() {
     // The common window ends an announcement: remember it was seen.
     if (step?.kind === "common") game?.markDeathsSeen([step.news.id]).catch(() => {});
   }
+
+  // The « Paramètres » entry of Telegram's ⋮ menu runs the death check now, then reloads.
+  const checkNow = useRef<() => void>(() => {});
+  checkNow.current = async () => {
+    if (!game) return;
+    setNotice("Vérification en cours…");
+    try {
+      const { ran, deaths } = await api.check();
+      setState(await game.load());
+      setNotice(
+        !ran
+          ? "Vérification déjà faite il y a moins d'une minute."
+          : deaths === 0
+            ? "Vérification faite : aucun nouveau décès."
+            : `Vérification faite : ${deaths} décès annoncé${deaths > 1 ? "s" : ""}.`,
+      );
+    } catch (err) {
+      setNotice(null);
+      setError(errorMessage(err));
+    }
+  };
+  useEffect(() => {
+    const handler = () => checkNow.current();
+    tg?.SettingsButton?.show();
+    tg?.onEvent?.("settingsButtonClicked", handler);
+    return () => tg?.offEvent?.("settingsButtonClicked", handler);
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 3500);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     if (!error) return;
@@ -178,6 +213,11 @@ export function App() {
           meId={state.me.id}
           onClose={closePopup}
         />
+      )}
+      {notice && !error && (
+        <div class="toast info" role="status" onClick={() => setNotice(null)}>
+          {notice}
+        </div>
       )}
       {error && (
         <div class="toast" role="alert" onClick={() => setError(null)}>

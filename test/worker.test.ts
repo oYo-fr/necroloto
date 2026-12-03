@@ -402,6 +402,17 @@ describe("worker", () => {
     expect(after.find((p) => p.name === "Cadet")!.wikiImage).toBe("https://fr.wikipedia.org/wiki/Cadet.jpg");
   });
 
+  it("runs the check on demand from the Mini App, at most once a minute", async () => {
+    await personWithBets(2027, "Doyenne", {});
+    wikidataDeaths.set("Q1", "2027-01-04");
+    const check = async () => (await call(1, "POST", "/check")).json as unknown as { ran: boolean; deaths: number };
+    expect(await check()).toEqual({ ran: true, deaths: 1 });
+    now = new Date(now.getTime() + 30_000);
+    expect(await check()).toEqual({ ran: false, deaths: 0 });
+    now = new Date(now.getTime() + 31_000);
+    expect(await check()).toEqual({ ran: true, deaths: 0 });
+  });
+
   it("posts announcements in the topic set with /ici", async () => {
     await personWithBets(2027, "Doyenne", {});
     await setAnnounceThread(env.DB, CHAT_ID, 42);

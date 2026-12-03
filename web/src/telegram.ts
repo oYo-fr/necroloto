@@ -6,6 +6,10 @@ interface TelegramWebApp {
   expand(): void;
   openLink(url: string): void;
   HapticFeedback?: { notificationOccurred(type: "error" | "success" | "warning"): void };
+  /** The « Paramètres » entry of the Mini App's ⋮ menu: the only one an app can add. */
+  SettingsButton?: { show(): void; hide(): void };
+  onEvent?(event: "settingsButtonClicked", handler: () => void): void;
+  offEvent?(event: "settingsButtonClicked", handler: () => void): void;
 }
 
 declare global {

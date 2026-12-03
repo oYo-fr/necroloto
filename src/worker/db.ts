@@ -451,3 +451,21 @@ export async function listBetsOnPerson(
     .all<{ user_id: number; stake: number; name: string | null }>();
   return results;
 }
+
+// --- Jobs ----------------------------------------------------------------
+
+/**
+ * Records that the job `name` runs now, unless it ran less than `minGapMs` ago. Returns
+ * whether it may run.
+ */
+export async function claimRun(db: D1Database, name: string, nowMs: number, minGapMs: number): Promise<boolean> {
+  const row = await db
+    .prepare(
+      `INSERT INTO runs (name, at) VALUES (?1, ?2)
+       ON CONFLICT (name) DO UPDATE SET at = ?2 WHERE at <= ?2 - ?3
+       RETURNING at`,
+    )
+    .bind(name, nowMs, minGapMs)
+    .first<{ at: number }>();
+  return row !== null;
+}

@@ -31,6 +31,8 @@ export interface PersonForm {
 
 export const api = {
   games: () => request<GamesResponse>("GET", "/games"),
+  /** Runs the death check now (at most once a minute for everybody). */
+  check: () => request<{ ran: boolean; deaths: number }>("POST", "/check"),
   lookup: (url: string) => request<WikiPerson>("GET", `/lookup?url=${encodeURIComponent(url)}`),
 };
 

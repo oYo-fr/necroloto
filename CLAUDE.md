@@ -44,6 +44,9 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   n'affiche que les 💀 disponibles, et seulement pendant que les paris sont ouverts ; avatar
   rond (photo Wikipédia, `people.wiki_image`, complétée par le cron ; sinon initiales) à gauche
   de chaque People.
+- Vérification à la demande : `POST /api/check` (une fois par minute au plus, table `runs`),
+  déclenchée par l'entrée « Paramètres » du menu ⋮ de la Mini App (seule entrée qu'une Mini App
+  peut y ajouter, libellé imposé par Telegram).
 - Monnaies du jeu : les mises en « 💀 » (ex. « 20 💀 »), les gains en « 👼 » ; plus de « points ».
 - 1er décembre à minuit (Paris) : « Les paris sont ouverts ! 💀 / À votre avis, qui partira en
   [année suivante] ? ».
