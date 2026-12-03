@@ -56,7 +56,9 @@ export function PeopleTab({ state, actions }: { state: GameResponse; actions: Ac
 
       {state.people.length > 0 && (
         <div class="sort">
-          Trier :
+          <span class="legend" role="img" aria-label="Trier" title="Trier">
+            ↕️
+          </span>
           {(
             [
               ["name", "Nom"],
@@ -69,6 +71,11 @@ export function PeopleTab({ state, actions }: { state: GameResponse; actions: Ac
             </button>
           ))}
           <span class="filters">
+            {/* There is no funnel emoji: a small drawn one. */}
+            <svg class="legend funnel" role="img" aria-label="Filtrer" viewBox="0 0 24 24" width="18" height="18">
+              <title>Filtrer</title>
+              <path d="M3 4h18l-7 8.5V19l-4 2v-8.5z" fill="currentColor" />
+            </svg>
             {FILTERS.map(([id, emoji, label]) => (
               <button
                 key={id}
