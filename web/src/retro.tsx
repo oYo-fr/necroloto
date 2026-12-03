@@ -5,7 +5,7 @@ import { fmtPoints } from "./format";
 import { haptic } from "./telegram";
 
 type Step =
-  | { kind: "found-intro" | "none" | "missed-intro" | "final" }
+  | { kind: "found-intro" | "none" | "missed-intro" | "final" | "podium" }
   | { kind: "found" | "missed"; index: number };
 
 /**
@@ -21,6 +21,7 @@ export function RetroSequence(props: { retro: RetroView; meId: number; onDone():
       ...(retro.missed.length > 0 ? [{ kind: "missed-intro" as const }] : []),
       ...retro.missed.map((_, index) => ({ kind: "missed" as const, index })),
       { kind: "final" },
+      { kind: "podium" },
     ],
     [retro],
   );
@@ -37,6 +38,8 @@ export function RetroSequence(props: { retro: RetroView; meId: number; onDone():
       return <MissedIntro retro={retro} onNext={next} />;
     case "final":
       return <FinalScore retro={retro} meId={meId} onNext={next} />;
+    case "podium":
+      return <Podium retro={retro} meId={meId} onNext={next} />;
     case "found":
     case "missed": {
       const list = step.kind === "found" ? retro.found : retro.missed;
@@ -177,6 +180,94 @@ function FinalScore(props: { retro: RetroView; meId: number; onNext(): void }) {
             </li>
           ))}
         </ol>
+        <button class="primary" onClick={props.onNext}>
+          Et le podium… ›
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const PARTY = ["🎉", "🎊", "🍾", "🥳", "✨", "🎉", "🎊", "👼", "🥂"];
+const CONFETTI_COLORS = ["#ffd85c", "#ff6b9d", "#6ee7f9", "#a78bfa", "#7ee081", "#ff9f43"];
+
+/** Last window: the three best players climb onto the podium, in a shower of confetti. */
+function Podium(props: { retro: RetroView; meId: number; onNext(): void }) {
+  const { retro, meId } = props;
+  const top = retro.ranking.slice(0, 3);
+  // Shown left to right as 2nd, 1st, 3rd; they rise from the 3rd to the 1st.
+  const places = [1, 0, 2].filter((i) => top[i]).map((i) => ({ player: top[i]!, rank: i + 1 }));
+  const rise = { 3: 0.4, 2: 1.1, 1: 1.9 } as Record<number, number>;
+  const confetti = useMemo(
+    () =>
+      Array.from({ length: 70 }, (_, i) => ({
+        color: CONFETTI_COLORS[i % CONFETTI_COLORS.length]!,
+        left: Math.random() * 100,
+        delay: 2 + Math.random() * 3,
+        duration: 2.5 + Math.random() * 2.5,
+        tilt: Math.random() * 360,
+        wide: Math.random() > 0.5,
+      })),
+    [],
+  );
+  useEffect(() => {
+    const timer = setTimeout(() => haptic("success"), 1900);
+    return () => clearTimeout(timer);
+  }, []);
+  const initials = (name: string) =>
+    name
+      .split(/[\s-]+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]!.toUpperCase())
+      .join("");
+
+  return (
+    <div class="popup-overlay podium-overlay" onClick={props.onNext}>
+      <div class="confetti" aria-hidden="true">
+        {confetti.map((c, i) => (
+          <span
+            key={i}
+            class={c.wide ? "confetto wide" : "confetto"}
+            style={{
+              left: `${c.left}%`,
+              background: c.color,
+              animationDelay: `${c.delay}s`,
+              animationDuration: `${c.duration}s`,
+              rotate: `${c.tilt}deg`,
+            }}
+          />
+        ))}
+      </div>
+      <Rain emojis={PARTY} seed={`podium-${retro.year}`} />
+      <div class="popup podium-card" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <p class="retro-tape">📼 RÉTRO {retro.year}</p>
+        <h2 class="win-title">LE PODIUM</h2>
+        <div class="podium">
+          {places.map(({ player, rank }) => (
+            <div
+              key={player.playerId}
+              class={`podium-place place-${rank}${player.playerId === meId ? " me" : ""}`}
+              style={{ "--rise": `${rise[rank]}s` }}
+            >
+              <div class="podium-player">
+                {rank === 1 && (
+                  <span class="crown" aria-hidden="true">
+                    👑
+                  </span>
+                )}
+                <span class="podium-avatar">{initials(player.name)}</span>
+                <span class="podium-name">{player.name}</span>
+                <span class="podium-gains">{fmtPoints(player.gains)} 👼</span>
+              </div>
+              <div class="podium-step">
+                <span class="podium-medal">{["🥇", "🥈", "🥉"][rank - 1]}</span>
+                <span class="podium-rank">{rank}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p class="win-joke">Bravo aux vautours, et rendez-vous l'an prochain !</p>
         <button class="primary" onClick={props.onNext}>
           Vivement l'an prochain 💀
         </button>

@@ -95,7 +95,7 @@ l'avait l'année d'avant ou d'après), puis le résumé commun.
 À partir du 31 décembre à 23:59 et jusqu'au 31 janvier, chaque joueur de la partie qui se
 termine voit une fois son bilan en ouvrant la Mini App : les People qui lui ont rapporté des 👼
 (ou une fenêtre moqueuse s'il n'a rien trouvé), un par un dans l'ordre des décès ; ceux qu'il a
-ratés mais que d'autres avaient ; puis son score final et le classement. Le bilan des années
+ratés mais que d'autres avaient ; puis son score final et le classement ; enfin le podium. Le bilan des années
 terminées peut être revu depuis la fenêtre « Paramètres » (menu ⋮ de la Mini App).
 
 ## Parties importées

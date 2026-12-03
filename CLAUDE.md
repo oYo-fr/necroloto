@@ -70,7 +70,7 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   chance...</i> » avec un bouton « Voir le bilan » (cron `59 22 31 12 *`, le Worker attend la 59e
   seconde). Bilan dans la Mini App (`GET /games/:year/retro`, vu une fois par joueur jusqu'au
   31 janvier, `retro_seen`) : introduction (ou « Bredouille ! »), un People trouvé par fenêtre,
-  « Ils t'ont échappé » et les People ratés, score final.
+  « Ils t'ont échappé » et les People ratés, score final, podium festif.
 - Du 1er au 15 janvier à minuit (Paris), compte à rebours dans le groupe ; texte imposé :
   « Ne soyez pas en Petretard sur votre Nécroloto ! Il vous reste x jours pour dépenser vos 💀
   ou les redistribuer ! », précédé d'un message de bienvenue le 1er janvier.
