@@ -21,6 +21,10 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   partir du 1er décembre).
 - L'Excel 2026 est importé (2 décembre 2026) dans la partie 2026 du groupe « Le club des 7 ».
   Les joueurs importés ont un id négatif jusqu'à ce qu'un membre les revendique (« C'est moi »).
+- Partie 2024 importée le 4 décembre 2026 (SQL généré à la main dans `data/private/`) : joueurs
+  associés directement aux comptes Telegram, dates de décès reprises de Wikidata pour que le cron
+  n'annonce rien. À l'époque on pouvait remiser les jetons gagnés en cours d'année : les mises
+  y dépassent 20 💀 et peuvent être décimales (4,5).
 - Interface : Mini App Telegram avec onglets (People, Mes paris, Stats et classement),
   plus des commandes de bot dans le groupe.
 - Langage : TypeScript.
