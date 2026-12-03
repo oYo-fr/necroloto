@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { DeathNews, NewsPlayer } from "../../src/shared/api";
 import { fmtDate, fmtPoints } from "./format";
+import { Avatar } from "./avatar";
 import { Portrait } from "./portrait";
 import { haptic, openLink } from "./telegram";
 
@@ -177,14 +178,11 @@ export function LatePopup(props: { news: DeathNews; me: NewsPlayer; onClose(): v
   return (
     <div class="popup-overlay shame-overlay" onClick={onClose}>
       <Rain emojis={SHAME_RAIN} seed={news.id} />
-      <div class="popup shame" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <div class="shame-face" aria-hidden="true">
-          🤡
-        </div>
+      <div class="popup shame with-face" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <Face news={news} />
         <h2 class="shame-title">{title}</h2>
-        <p>
-          <b>{news.name}</b> nous a quittés le {fmtDate(news.deathDate)}.
-        </p>
+        <p class="shame-name">{news.name}</p>
+        <p>nous a quittés le {fmtDate(news.deathDate)}.</p>
         <p>
           Et toi, tu l'avais dans ta liste en <b>{yearsText(me.years)}</b>. Il a pris son temps, hein ? Résultat : zéro
           👼 pour toi.
@@ -214,14 +212,11 @@ function EarlyPopup(props: { news: DeathNews; me: NewsPlayer; onClose(): void })
   return (
     <div class="popup-overlay shame-overlay" onClick={onClose}>
       <Rain emojis={SHAME_RAIN} seed={news.id} />
-      <div class="popup shame" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <div class="shame-face" aria-hidden="true">
-          😭
-        </div>
+      <div class="popup shame with-face" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <Face news={news} />
         <h2 class="shame-title">{title}</h2>
-        <p>
-          <b>{news.name}</b> est parti trop tôt, le {fmtDate(news.deathDate)}.
-        </p>
+        <p class="shame-name">{news.name}</p>
+        <p>est parti trop tôt, le {fmtDate(news.deathDate)}.</p>
         <p>
           Tu l'avais mis dans ta liste {yearsText(me.years)}… et il n'a même pas attendu le début de la partie. Merde
           alors, c'est pas de bol !
@@ -232,6 +227,20 @@ function EarlyPopup(props: { news: DeathNews; me: NewsPlayer; onClose(): void })
           Snif… 😢
         </button>
       </div>
+    </div>
+  );
+}
+
+/** The dead person's round photo (a tap shows it full screen), or their initials. */
+function Face(props: { news: DeathNews }) {
+  const [photo, setPhoto] = useState(props.news.wikiImage);
+  if (photo) return <Portrait src={photo} alt={props.news.name} onError={() => setPhoto(null)} />;
+  return (
+    <div class="portrait" aria-hidden="true">
+      <div class="portrait-photo">
+        <Avatar name={props.news.name} image={null} />
+      </div>
+      <span class="portrait-candle">🕯️</span>
     </div>
   );
 }

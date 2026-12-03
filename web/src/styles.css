@@ -754,6 +754,21 @@ button:disabled {
   line-height: 1;
   animation: sulk 1.8s ease-in-out infinite;
 }
+.shame.with-face {
+  margin-top: 70px;
+}
+.shame .portrait-photo {
+  cursor: default;
+}
+.shame .portrait-photo:has(img) {
+  cursor: zoom-in;
+}
+.shame-name {
+  margin: 10px 0 0 !important;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
 .shame-title {
   font-size: 24px !important;
   color: #c98b4a;

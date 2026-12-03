@@ -657,7 +657,7 @@ describe("worker", () => {
     await checkDeaths(env, deps);
     const late = (await call(3, "GET", "/games/2026/retro")).json as unknown as RetroView;
     expect(late.late).toMatchObject([{ name: "Vivant", deathDate: "2027-03-01", late: [{ playerId: 3, years: [2026] }] }]);
-    expect((await call(1, "GET", "/games/2026/retro")).json.late).toEqual([]);
+    expect(((await call(1, "GET", "/games/2026/retro")).json as unknown as RetroView).late).toEqual([]);
 
     // Not on another day.
     now = new Date("2026-12-30T22:59:59Z");
