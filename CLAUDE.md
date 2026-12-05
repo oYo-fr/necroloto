@@ -27,6 +27,8 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   y dépassent 20 💀 et peuvent être décimales (4,5).
 - Parties 2021, 2022 et 2023 importées de la même façon : on ne pouvait mettre qu'un jeton par People, compté
   comme 2 💀 par pari (10 paris par joueur).
+- Partie 2025 importée le 5 décembre 2026, de la même façon (budget 20 💀, mises entières ou demi).
+  Tomiko Itooka, morte le 29 décembre 2024, en est retirée (règle « mort avant la partie »).
 - Interface : Mini App Telegram avec onglets en emoji (🏆 Classement, 📊 Graphiques, 🎯 Mes paris,
   🌟 Les peoples ;
   titre en haut de chaque page ; pas de titre d'app,
