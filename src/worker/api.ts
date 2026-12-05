@@ -91,17 +91,27 @@ export function createApi(deps: Deps) {
     const init = await verifyInitData(header.slice(4), c.env.TELEGRAM_BOT_TOKEN, now.getTime());
     if (!init) return fail(c, "unauthorized", 401);
     // `<chat_id>`, or `<chat_id>_<announcement id>` from the button of a death announcement.
-    const start = /^(-\d{1,15})(?:_\d{1,10})?$/.exec(init.startParam ?? "");
-    if (!start) return fail(c, "no_game", 400);
-    const chatId = Number(start[1]);
-
+    // Opened from the bot's profile (main Mini App), there is none: the member's group is used.
     const userId = init.user.id;
-    const cached = await db.memberCheckedSince(c.env.DB, chatId, userId, now.getTime() - MEMBER_CACHE_MS);
-    if (!cached) {
-      if (!(await deps.isChatMember(c.env.TELEGRAM_BOT_TOKEN, chatId, userId))) {
-        return fail(c, "not_a_member", 403);
-      }
+    const isMember = async (chatId: number) => {
+      if (await db.memberCheckedSince(c.env.DB, chatId, userId, now.getTime() - MEMBER_CACHE_MS)) return true;
+      if (!(await deps.isChatMember(c.env.TELEGRAM_BOT_TOKEN, chatId, userId))) return false;
       await db.saveMemberCheck(c.env.DB, chatId, userId, now.getTime());
+      return true;
+    };
+    const start = /^(-\d{1,15})(?:_\d{1,10})?$/.exec(init.startParam ?? "");
+    let chatId: number | undefined;
+    if (start) {
+      chatId = Number(start[1]);
+      if (!(await isMember(chatId))) return fail(c, "not_a_member", 403);
+    } else {
+      for (const chat of await db.listChats(c.env.DB)) {
+        if (await isMember(chat)) {
+          chatId = chat;
+          break;
+        }
+      }
+      if (chatId === undefined) return fail(c, "no_game", 400);
     }
 
     c.set("user", init.user);

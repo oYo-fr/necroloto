@@ -134,6 +134,8 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
 - `migrations/` : schéma D1. Une partie = un groupe Telegram (`chat_id`) et une année.
 - La Mini App désigne la partie par `startapp=<chat_id>` (signé dans `initData`) ; le Worker
   vérifie l'appartenance au groupe avec `getChatMember`, en cache 24 h.
+  Sans `startapp` (Mini App principale, bouton « Ouvrir » du profil du bot), le Worker prend le
+  groupe du membre (celui qui a joué le plus récemment s'il y en a plusieurs).
 - Tests du Worker sous Node, avec un faux D1 sur `node:sqlite` (`test/helpers/d1.ts`) :
   `@cloudflare/vitest-pool-workers` ne supporte pas encore vitest 5.
 - Import d'une partie depuis un tableur : `scripts/import-game.ts` (voir son en-tête). Le JSON

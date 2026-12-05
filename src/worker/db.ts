@@ -96,9 +96,11 @@ export async function listGamesOfYear(db: D1Database, year: number): Promise<Gam
   return results;
 }
 
-/** Groups that play: they have at least one game. */
+/** Groups with a game, the most recently played first. */
 export async function listChats(db: D1Database): Promise<number[]> {
-  const { results } = await db.prepare("SELECT DISTINCT chat_id FROM games").all<{ chat_id: number }>();
+  const { results } = await db
+    .prepare("SELECT chat_id FROM games GROUP BY chat_id ORDER BY MAX(year) DESC, chat_id")
+    .all<{ chat_id: number }>();
   return results.map((r) => r.chat_id);
 }
 

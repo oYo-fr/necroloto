@@ -226,6 +226,12 @@ describe("worker", () => {
     expect((await call(4, "GET", "/games/2027")).status).toBe(403);
   });
 
+  it("opened from the bot's profile, without a group, uses the member's group", async () => {
+    await call(1, "GET", "/games/2027"); // the group has a game
+    expect((await call(1, "GET", "/games/2027", undefined, "")).status).toBe(200);
+    expect((await call(4, "GET", "/games/2027", undefined, "")).json.error).toBe("no_game");
+  });
+
   it("creates the game of the year on first visit", async () => {
     const { status, json } = await call(1, "GET", "/games/2027");
     expect(status).toBe(200);
