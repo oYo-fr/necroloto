@@ -391,8 +391,12 @@ export function createApi(deps: Deps) {
 
     const rows = await db.listPersonInChat(c.env.DB, chatId, wiki.wikidataId, url);
     const alive = rows.filter((r) => r.death_date === null);
-    // Already recorded dead, before announcements existed.
-    if (rows.length > 0 && alive.length === 0) return fail(c, "already_announced", 409);
+    // Already recorded dead with bets on them, before announcements existed. Without any bet,
+    // the check recorded them silently: they can still be announced, like someone outside every list.
+    if (rows.length > 0 && alive.length === 0) {
+      const bets = await Promise.all(rows.map((r) => db.listBetsOnPerson(c.env.DB, r.id)));
+      if (bets.some((b) => b.length > 0)) return fail(c, "already_announced", 409);
+    }
     // Outside every list, only recent deaths: this is news, not an obituary archive.
     const oldest = new Date(deps.now().getTime() - EXTERNAL_DEATH_MAX_AGE_MS).toISOString().slice(0, 10);
     if (deathDate > c.var.today || (alive.length === 0 && deathDate < oldest)) return fail(c, "invalid_date", 409);
@@ -408,12 +412,12 @@ export function createApi(deps: Deps) {
     const imageUrl = typeof body?.imageUrl === "string" ? body.imageUrl.trim() : "";
     if (imageUrl && !isImageUrl(imageUrl)) return fail(c, "bad_request", 400);
     if (imageUrl) {
-      for (const row of alive) await db.setWikiImage(c.env.DB, row.id, imageUrl);
+      for (const row of rows) await db.setWikiImage(c.env.DB, row.id, imageUrl);
     }
     const facts = {
       wikidataId: wiki.wikidataId,
-      name: alive[0]?.name ?? wiki.name ?? page.title,
-      birthDate: alive[0]?.birth_date ?? wiki.birthDate,
+      name: rows[0]?.name ?? wiki.name ?? page.title,
+      birthDate: rows[0]?.birth_date ?? wiki.birthDate,
       deathDate,
       wikiUrl: url,
       summary: imageUrl ? { intro: summary?.intro ?? null, image: imageUrl } : summary,

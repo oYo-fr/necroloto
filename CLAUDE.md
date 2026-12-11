@@ -49,6 +49,8 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   « après l'heure » (parties précédentes). Le texte du message est dans `deathNewsText` ; pas de
   lien Wikipédia, mais un bouton « 🕯️ Voir dans le Nécroloto » (`startapp=<chat_id>_<id annonce>`,
   `GET /api/deaths/:id`) qui ouvre la Mini App sur la fenêtre du défunt, même déjà vue.
+  Décès trouvé par le cron sans aucun pari (toutes parties du groupe) : enregistré sans annonce
+  ni fenêtre (11 décembre 2026) ; la 🕯️ peut toujours l'annoncer.
   La photo du défunt est l'aperçu de lien du message (`link_preview_options`, petit format).
 - Mini App : à l'ouverture, pour chaque annonce non vue (30 derniers jours), une fenêtre
   personnelle (victoire, avec verrouillage du pari pendant le lancement ; moquerie « trop tard »

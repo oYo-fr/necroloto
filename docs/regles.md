@@ -75,7 +75,10 @@ Dans les deux cas, le décès est traité une seule fois pour le groupe, dans to
 - dans une partie précédente, il a survécu : rien n'est gagné (« après l'heure, c'est plus
   l'heure »).
 
-Le bot l'annonce dans le groupe (dans le sujet choisi avec `/ici` pour un groupe à sujets,
+Si le bot constate lui-même la mort d'un People sur lequel personne n'a parié, dans aucune partie,
+il l'enregistre sans l'annoncer ; le bouton 🕯️ permet toujours de l'annoncer.
+
+Sinon, le bot l'annonce dans le groupe (dans le sujet choisi avec `/ici` pour un groupe à sujets,
 sinon dans « General ») : premier paragraphe de Wikipédia, gagnants, joueurs qui l'avaient
 une année trop tôt ou trop tard, ou « Personne ne l'avait celui-ci. », avec un bouton qui ouvre
 la fenêtre du défunt dans la Mini App (et de là, Wikipédia). Chaque membre le voit

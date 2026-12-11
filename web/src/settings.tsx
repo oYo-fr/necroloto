@@ -25,7 +25,7 @@ export function SettingsDialog(props: {
         !ran
           ? "Déjà vérifié il y a moins d'une minute."
           : deaths === 0
-            ? "Vérifié : aucun nouveau décès."
+            ? "Vérifié : aucun décès à annoncer."
             : `Vérifié : ${deaths} décès annoncé${deaths > 1 ? "s" : ""}.`,
       );
     } catch (err) {

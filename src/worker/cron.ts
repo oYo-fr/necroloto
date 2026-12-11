@@ -7,7 +7,8 @@ import type { Env } from "./env.js";
 /**
  * Periodic check (every 15 minutes): finds on Wikidata the deaths of people still alive in
  * any game of any group, past, current or next year's, then records and announces each
- * death once per group (see recordDeath). Returns the deaths announced.
+ * death once per group (see recordDeath); without any bet on them, the death is recorded
+ * silently. Returns the deaths announced.
  */
 export async function checkDeaths(env: Env, deps: Deps): Promise<number> {
   const announced = await findDeaths(env, deps);
@@ -58,8 +59,7 @@ async function findDeaths(env: Env, deps: Deps): Promise<number> {
       wikiUrl: url,
       summary: url ? (summaries.get(url) ?? null) : null,
     };
-    await recordDeath(env, deps, chatId, facts, rows, today, null);
-    announced++;
+    if (await recordDeath(env, deps, chatId, facts, rows, today, null)) announced++;
   }
   return announced;
 }

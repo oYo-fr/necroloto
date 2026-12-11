@@ -27,6 +27,8 @@ export interface DeathFacts {
  * - In a later game, the death came before it started: the person leaves it and the
  *   stakes are given back.
  * - In an earlier game, the person outlived it: the death is only noted.
+ * A death found by the check (`announcedBy` null) on which nobody bet, in any game, is
+ * recorded without an announcement: returns null.
  */
 export async function recordDeath(
   env: Env,
@@ -36,7 +38,7 @@ export async function recordDeath(
   rows: db.PersonRow[],
   today: IsoDate,
   announcedBy: string | null,
-): Promise<db.DeathNewsRow> {
+): Promise<db.DeathNewsRow | null> {
   const year = Number(facts.deathDate.slice(0, 4));
   const games = new Map((await db.listChatGames(env.DB, chatId)).map((g) => [g.id, g]));
   const deathGame = [...games.values()].find((g) => g.year === year) ?? null;
@@ -52,10 +54,12 @@ export async function recordDeath(
   };
 
   let paidRow: db.PersonRow | null = null;
+  let anyBet = false;
   for (const row of rows) {
     const game = games.get(row.game_id);
     if (!game) continue;
     const bets = await db.listBetsOnPerson(env.DB, row.id);
+    if (bets.length > 0) anyBet = true;
     const outcome = deathOutcome(db.gameConfig(game), facts.deathDate);
     if (outcome === "pays") {
       await db.setDeathDate(env.DB, row.id, facts.deathDate);
@@ -68,6 +72,8 @@ export async function recordDeath(
       await db.setDeathDate(env.DB, row.id, facts.deathDate);
     }
   }
+
+  if (!anyBet && announcedBy === null) return null;
 
   if (paidRow && deathGame) {
     const [people, bets, players] = await Promise.all([
