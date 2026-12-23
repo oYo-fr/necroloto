@@ -14,6 +14,8 @@ import { haptic, openLink } from "./telegram";
 export interface DeathStep {
   kind: "win" | "late" | "early" | "common";
   news: DeathNews;
+  /** Opened again on demand (from the ranking chart): not an announcement to mark as seen. */
+  replay?: boolean;
 }
 
 /** Windows for the given announcements, in order. */

@@ -61,6 +61,12 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   n'affiche que les 💀 disponibles, et seulement pendant que les paris sont ouverts ; avatar
   rond (photo Wikipédia, `people.wiki_image`, complétée par le cron ; sinon initiales) à gauche
   de chaque People.
+- Classement (23 décembre 2026) : sous la liste des joueurs, « La course de l'année » (`web/src/race-chart.tsx`) :
+  gains cumulés de chaque joueur, une courbe de Bézier par joueur (montée sur ~2 semaines avant
+  chaque décès), avatar du joueur au bout ; frise de l'année défilable horizontalement, ouverte
+  sur aujourd'hui ; chaque décès qui a rapporté est marqué en haut (avatar du défunt, pointillés)
+  et par un point sur les courbes ; les deux ouvrent la fenêtre du défunt
+  (`GET /games/:year/people/:id/death`, construite depuis la partie s'il n'y a pas d'annonce).
 - Vérification à la demande : `POST /api/check` (une fois par minute au plus, table `runs`),
   bouton « Vérifier maintenant » de la fenêtre ouverte par l'entrée « Paramètres » du menu ⋮ (seule entrée qu'une Mini App
   peut y ajouter, libellé imposé par Telegram).

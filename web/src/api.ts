@@ -67,6 +67,8 @@ export function gameApi(year: number) {
     claim: (playerId: number) => request<GameResponse>("POST", `${base}/players/${playerId}/claim`),
     retro: () => request<RetroView>("GET", `${base}/retro`),
     markRetroSeen: () => request<{ ok: true }>("POST", `${base}/retro/seen`),
+    /** The window of a People who died during the game (from the ranking chart). */
+    personDeath: (personId: number) => request<DeathNews>("GET", `${base}/people/${personId}/death`),
     markDeathsSeen: (newsIds: number[]) => request<{ ok: true }>("POST", `${base}/deaths/seen`, { newsIds }),
     announceDeath: (wikiUrl: string, imageUrl?: string) =>
       request<GameResponse>("POST", `${base}/deaths`, { wikiUrl, imageUrl }),

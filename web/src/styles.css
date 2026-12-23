@@ -1405,3 +1405,115 @@ button:disabled {
 .stat-button:active {
   opacity: 0.7;
 }
+
+/* --- The race of the year (ranking) ------------------------------------------ */
+
+.race {
+  margin-top: 16px;
+}
+.race-body {
+  display: flex;
+}
+.race-axis {
+  flex: none;
+}
+.race-axis text,
+.race-month {
+  fill: var(--hint);
+  font-size: 10px;
+}
+.race-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.race-scroll::-webkit-scrollbar {
+  display: none;
+}
+.race-canvas {
+  position: relative;
+}
+.race-canvas svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.race-grid {
+  stroke: var(--hint);
+  stroke-opacity: 0.15;
+  stroke-width: 1;
+}
+.race-death-line {
+  stroke: var(--hint);
+  stroke-opacity: 0.6;
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+.race-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.race-line.me {
+  stroke-width: 3;
+}
+.race-dot {
+  cursor: pointer;
+}
+.race-dot circle:last-child {
+  stroke: var(--section);
+  stroke-width: 2;
+}
+.race-hit {
+  fill: transparent;
+}
+.race-marker {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.race-marker .avatar,
+.race-end .avatar {
+  width: 100%;
+  height: 100%;
+}
+.race-marker .avatar.initials,
+.race-end .avatar.initials {
+  font-size: 8px;
+}
+.race-end {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border: 2px solid;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.race-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--hint);
+}
+.race-legend li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.race-swatch {
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+}

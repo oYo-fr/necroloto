@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 /** Touches over these never move the pages. */
-const NOT_A_SWIPE = ".popup-overlay, .zoom, input, textarea, select, .dropdown";
+const NOT_A_SWIPE = ".popup-overlay, .zoom, input, textarea, select, .dropdown, .race-scroll";
 
 interface Drag {
   x: number;

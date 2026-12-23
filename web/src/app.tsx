@@ -98,7 +98,14 @@ export function App() {
     const [step, ...rest] = popups;
     setPopups(rest);
     // The common window ends an announcement: remember it was seen.
-    if (step?.kind === "common") game?.markDeathsSeen([step.news.id]).catch(() => {});
+    if (step?.kind === "common" && !step.replay) game?.markDeathsSeen([step.news.id]).catch(() => {});
+  }
+
+  /** From the ranking chart: the window of a People who died during the game. */
+  function showDeath(personId: number) {
+    game
+      ?.personDeath(personId)
+      .then((news) => setPopups((queue) => [{ kind: "common", news, replay: true }, ...queue]), (err) => setError(errorMessage(err)));
   }
 
   // In January, the review of the year just over, once, after any death announcement.
@@ -214,7 +221,7 @@ export function App() {
                     </button>
                   )}
                 </div>
-                <RankingTab state={state} actions={actions} onShowPeople={showPeople} />
+                <RankingTab state={state} actions={actions} onShowPeople={showPeople} onShowDeath={showDeath} />
               </>
               <>
                 <h2 class="page-title">{title("charts")}</h2>

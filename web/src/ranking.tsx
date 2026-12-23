@@ -3,6 +3,7 @@ import { isImportedPlayer, type GameResponse } from "../../src/shared/api";
 import type { Actions } from "./app";
 import { PlayerAvatar } from "./avatar";
 import { ClaimBanner } from "./claim";
+import { RaceChart } from "./race-chart";
 import { fmtOdds, fmtPoints, plural } from "./format";
 
 const medals = ["🥇", "🥈", "🥉"];
@@ -12,6 +13,8 @@ export function RankingTab(props: {
   actions: Actions;
   /** Opens the People list, with only the dead or without filter. */
   onShowPeople(filter: "dead" | null): void;
+  /** Opens the window of a People who died during the game. */
+  onShowDeath(personId: number): void;
 }) {
   const { state, actions } = props;
   const [open, setOpen] = useState<number | null>(null);
@@ -72,6 +75,7 @@ export function RankingTab(props: {
           </article>
         );
       })}
+      <RaceChart state={state} onShowDeath={props.onShowDeath} />
     </section>
   );
 }

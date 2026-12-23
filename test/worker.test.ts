@@ -8,7 +8,7 @@ import type { Env } from "../src/worker/env.js";
 import { setAnnounceThread } from "../src/worker/db.js";
 import { formatDate, yearsText } from "../src/worker/messages.js";
 import { createApp } from "../src/worker/index.js";
-import type { GameResponse, RetroView, WikiPerson } from "../src/shared/api.js";
+import type { DeathNews, GameResponse, RetroView, WikiPerson } from "../src/shared/api.js";
 import { claimDate, firstParagraph, lookupWikipediaMany, parseWikipediaUrl } from "../src/worker/wikidata.js";
 import { createTestD1 } from "./helpers/d1.js";
 
@@ -351,6 +351,22 @@ describe("worker", () => {
     expect((await announce(1, "https://fr.wikipedia.org/wiki/Doyenne")).status).toBe(200);
     expect(sent).toHaveLength(1);
     expect(sent[0]!.text).toContain("Personne ne l'avait celui-ci.");
+  });
+
+  it("opens the window of a People who died during the game, announced or not", async () => {
+    const doyenne = await personWithBets(2027, "Doyenne", { 1: 2 });
+    const silent = await personWithBets(2027, "Hors_liste", {});
+    const alive = await personWithBets(2027, "Sans_photo", { 2: 1 });
+    wikidataDeaths.set("Q1", "2027-01-04");
+    wikidataDeaths.set("Q7", "2027-01-04");
+    await checkDeaths(env, deps);
+    const { json } = await call(1, "GET", "/games/2027");
+    const announced = (await call(2, "GET", `/games/2027/people/${doyenne}/death`)).json as unknown as DeathNews;
+    expect(announced).toMatchObject({ id: json.me.unseenDeaths[0]!.id, name: "Doyenne", winners: [{ playerId: 1 }] });
+    // Recorded without an announcement: built from the game.
+    const built = (await call(2, "GET", `/games/2027/people/${silent}/death`)).json as unknown as DeathNews;
+    expect(built).toMatchObject({ id: silent, deathDate: "2027-01-04", winners: [], wikiIntro: "Intro de Hors_liste." });
+    expect((await call(2, "GET", `/games/2027/people/${alive}/death`)).json.error).toBe("not_found");
   });
 
   it("tells who had the person a year too late or too early, and removes them from later games", async () => {

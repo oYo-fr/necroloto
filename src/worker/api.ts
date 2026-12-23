@@ -10,7 +10,7 @@ import {
   type IsoDate,
   type RuleCheck,
 } from "../engine/index.js";
-import type { ApiErrorCode, DeathNews, NewsPlayer, DeathPreview, GameResponse, GamesResponse, RetroView } from "../shared/api.js";
+import type { ApiErrorCode, DeathNews, NewsPlayer, DeathPreview, GameResponse, GameState, GamesResponse, RetroView } from "../shared/api.js";
 import { isImportedPlayer } from "../shared/api.js";
 import { displayName, verifyInitData, type TelegramUser } from "./auth.js";
 import * as db from "./db.js";
@@ -458,29 +458,11 @@ export function createApi(deps: Deps) {
     }
 
     const me = c.var.user.id;
-    const view = (p: (typeof state.people)[number]): DeathNews => {
+    const view = (p: GameState["people"][number]): DeathNews => {
       const row = rows.get(p.id)!;
       const n = row.wikidata_id ? newsOf.get(row.wikidata_id) : undefined;
-      return {
-        id: p.id,
-        name: p.name,
-        birthDate: p.birthDate,
-        deathDate: p.deathDate!,
-        age: p.age,
-        wikiUrl: p.wikiUrl,
-        wikiIntro: n?.wiki_intro ?? (p.wikiUrl ? (intros.get(p.wikiUrl) ?? null) : null),
-        wikiImage: p.wikiImage ?? n?.wiki_image ?? null,
-        year: g.year,
-        provisional: false,
-        winners: state.bets
-          .filter((b) => b.personId === p.id && b.gain > 0)
-          .sort((a, b) => b.gain - a.gain)
-          .map((b) => ({ playerId: b.playerId, name: b.playerName, gain: b.gain, stake: b.stake, years: [g.year] })),
-        early: [],
-        late: [],
-        announcedBy: null,
-        myRank: null,
-      };
+      const intro = n?.wiki_intro ?? (p.wikiUrl ? (intros.get(p.wikiUrl) ?? null) : null);
+      return deathInGame(state, p, n, intro);
     };
     const views = dead.map(view);
 
@@ -511,6 +493,34 @@ export function createApi(deps: Deps) {
     return c.json(retro);
   });
 
+  /**
+   * The window of a People who died during the game, opened from the ranking's chart: the
+   * group's announcement when there is one, otherwise (deaths imported with the game) the
+   * same window built from the game.
+   */
+  game.get("/people/:id/death", async (c) => {
+    const g = c.var.game;
+    const id = Number(c.req.param("id"));
+    const [people, bets, players] = await Promise.all([
+      db.listPeople(c.env.DB, g.id),
+      db.listBets(c.env.DB, g.id),
+      db.listPlayers(c.env.DB, g.id),
+    ]);
+    const state = buildGameState(g, people, bets, players, c.var.today);
+    const p = state.people.find((x) => x.id === id);
+    const row = people.find((x) => x.id === id);
+    if (!p || !row || !p.deadInGame) return fail(c, "not_found", 404);
+    const news = row.wikidata_id
+      ? (await db.listChatDeathNews(c.env.DB, c.var.chatId)).find((n) => n.wikidata_id === row.wikidata_id)
+      : undefined;
+    if (news && news.game_id === g.id) return c.json(await newsFor(c, news));
+    let intro = news?.wiki_intro ?? null;
+    if (!intro && p.wikiUrl) {
+      intro = (await deps.fetchSummaries([p.wikiUrl]).catch(() => new Map())).get(p.wikiUrl)?.intro ?? null;
+    }
+    return c.json(deathInGame(state, p, news, intro));
+  });
+
   game.post("/retro/seen", async (c) => {
     await db.markRetroSeen(c.env.DB, c.var.game.id, c.var.user.id);
     return c.json({ ok: true });
@@ -526,4 +536,34 @@ export function createApi(deps: Deps) {
 
   api.route("/games/:year", game);
   return api;
+}
+
+/** The window of a People who died during a game, built from the game itself. */
+function deathInGame(
+  state: GameState,
+  p: GameState["people"][number],
+  news: db.DeathNewsRow | undefined,
+  intro: string | null,
+): DeathNews {
+  const year = state.game.year;
+  return {
+    id: p.id,
+    name: p.name,
+    birthDate: p.birthDate,
+    deathDate: p.deathDate!,
+    age: p.age,
+    wikiUrl: p.wikiUrl,
+    wikiIntro: intro,
+    wikiImage: p.wikiImage ?? news?.wiki_image ?? null,
+    year,
+    provisional: false,
+    winners: state.bets
+      .filter((b) => b.personId === p.id && b.gain > 0)
+      .sort((a, b) => b.gain - a.gain)
+      .map((b) => ({ playerId: b.playerId, name: b.playerName, gain: b.gain, stake: b.stake, years: [year] })),
+    early: [],
+    late: [],
+    announcedBy: null,
+    myRank: null,
+  };
 }

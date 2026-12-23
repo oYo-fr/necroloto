@@ -84,7 +84,10 @@ export function mockApi(): Plugin {
     ];
     for (const [user, person, stake] of bets) await call(user, "PUT", `/games/2026/bets/${person}`, { stake });
     now = new Date("2026-06-01T12:00:00Z");
-    await env.DB.prepare("UPDATE people SET death_date = ?1 WHERE id = 2").bind("2026-05-05").run();
+    const deaths: [number, string][] = [[4, "2026-03-12"], [2, "2026-05-05"], [1, "2026-09-20"]];
+    for (const [id, date] of deaths) {
+      await env.DB.prepare("UPDATE people SET death_date = ?1 WHERE id = ?2").bind(date, id).run();
+    }
     for (const user of [2, 3, 4]) {
       await env.DB.batch([
         env.DB.prepare("UPDATE bets SET user_id = ?1 WHERE user_id = ?2").bind(-user, user),
