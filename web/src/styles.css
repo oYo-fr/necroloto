@@ -1409,10 +1409,34 @@ button:disabled {
 /* --- The race of the year (ranking) ------------------------------------------ */
 
 .race {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
   margin-top: 16px;
+}
+.race figcaption {
+  align-items: center;
+}
+.race-zoom {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.race-zoom .chip {
+  min-width: 34px;
+  border-color: color-mix(in srgb, var(--hint) 45%, transparent);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+}
+.race-zoom .chip:disabled {
+  opacity: 0.35;
 }
 .race-body {
   display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
 }
 .race-axis {
   flex: none;
@@ -1428,6 +1452,7 @@ button:disabled {
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
+  touch-action: pan-x pan-y; /* two fingers zoom the timeline, not the page */
 }
 .race-scroll::-webkit-scrollbar {
   display: none;

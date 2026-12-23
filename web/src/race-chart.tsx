@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { GameResponse, PersonView } from "../../src/shared/api";
 import { Avatar, PlayerAvatar } from "./avatar";
 import { fmtPoints } from "./format";
@@ -10,8 +10,10 @@ const COLORS = {
   light: ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"],
 };
 
+/** Zoom of the timeline, in pixels per day: at first, a little more than a phone's width. */
 const DAY_WIDTH = 1.6;
-const PLOT_HEIGHT = 170;
+const MAX_DAY_WIDTH = 14;
+const MIN_PLOT_HEIGHT = 150;
 /** Band above the plot where the dead's avatars stand, one row per lane. */
 const MARKER = 24;
 const LANE = 26;
@@ -65,16 +67,102 @@ function smoothPath(points: [number, number][]): string {
  */
 export function RaceChart(props: { state: GameResponse; onShowDeath(personId: number): void }) {
   const { state, onShowDeath } = props;
+  const body = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const year = state.game.year;
   const days = dayOfYear(`${year}-12-31`, year) + 1;
   const lastDay = state.game.today < `${year}-01-01` ? 0 : Math.min(days - 1, dayOfYear(state.game.today, year));
+  const [dayWidth, setDayWidth] = useState(DAY_WIDTH);
+  const [frameHeight, setFrameHeight] = useState<number | null>(null);
+  const [bodyHeight, setBodyHeight] = useState(0);
+  /** After a zoom, the day to keep under the same point of the screen. */
+  const anchor = useRef<{ day: number; at: number } | null>(null);
+  const widthRef = useRef(dayWidth);
+  widthRef.current = dayWidth;
 
-  // Opens on today (or the year's end), at the right edge.
+  // The frame takes the height of a page: the screen between the tabs and the room kept at
+  // the bottom for the candle button, where it shows whole once scrolled to the end.
+  useLayoutEffect(() => {
+    const fit = () => {
+      const tabs = document.querySelector<HTMLElement>(".tabs")?.offsetHeight ?? 0;
+      const app = document.querySelector<HTMLElement>(".app");
+      const bottom = app ? parseFloat(getComputedStyle(app).paddingBottom) : 0;
+      setFrameHeight(Math.max(320, window.innerHeight - tabs - bottom - 8));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setBodyHeight(el.clientHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [frameHeight]);
+
+  const minWidth = () => {
+    const el = scroller.current;
+    return el ? Math.min(DAY_WIDTH, (el.clientWidth - LEFT - RIGHT) / days) : DAY_WIDTH;
+  };
+  /** Zooms to `width` px per day, keeping the day under `at` (px from the scroller's left) still. */
+  function zoom(width: number, at?: number) {
+    const el = scroller.current;
+    if (!el) return;
+    const next = Math.min(MAX_DAY_WIDTH, Math.max(minWidth(), width));
+    const point = at ?? el.clientWidth / 2;
+    anchor.current = { day: (el.scrollLeft + point - LEFT) / widthRef.current, at: point };
+    setDayWidth(next);
+  }
+
+  // Opens on today (or the year's end), at the right edge; after a zoom, keeps the anchor.
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollLeft = LEFT + lastDay * DAY_WIDTH + RIGHT - el.clientWidth;
-  }, [year, lastDay]);
+    if (!el) return;
+    const a = anchor.current;
+    anchor.current = null;
+    el.scrollLeft = a ? LEFT + a.day * dayWidth - a.at : LEFT + lastDay * dayWidth + RIGHT - el.clientWidth;
+  }, [year, lastDay, dayWidth]);
+
+  // Pinch (two fingers) and ctrl + wheel (a trackpad's pinch) zoom the timeline.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    let pinch: { distance: number; width: number } | null = null;
+    const spread = (e: TouchEvent) => {
+      const [a, b] = [e.touches[0]!, e.touches[1]!];
+      return { distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), mid: (a.clientX + b.clientX) / 2 };
+    };
+    const start = (e: TouchEvent) => {
+      if (e.touches.length === 2) pinch = { distance: spread(e).distance, width: widthRef.current };
+    };
+    const move = (e: TouchEvent) => {
+      if (!pinch || e.touches.length !== 2) return;
+      e.preventDefault();
+      const { distance, mid } = spread(e);
+      zoom((pinch.width * distance) / pinch.distance, mid - el.getBoundingClientRect().left);
+    };
+    const end = (e: TouchEvent) => {
+      if (e.touches.length < 2) pinch = null;
+    };
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      zoom(widthRef.current * Math.exp(-e.deltaY / 200), e.clientX - el.getBoundingClientRect().left);
+    };
+    el.addEventListener("touchstart", start, { passive: true });
+    el.addEventListener("touchmove", move, { passive: false });
+    el.addEventListener("touchend", end);
+    el.addEventListener("touchcancel", end);
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      el.removeEventListener("touchstart", start);
+      el.removeEventListener("touchmove", move);
+      el.removeEventListener("touchend", end);
+      el.removeEventListener("touchcancel", end);
+      el.removeEventListener("wheel", wheel);
+    };
+  }, [frameHeight, state.ranking.length]);
 
   const players = state.ranking;
   if (players.length === 0 || state.game.today < `${year}-01-01`) return null;
@@ -94,8 +182,8 @@ export function RaceChart(props: { state: GameResponse; onShowDeath(personId: nu
     .filter((p) => state.bets.some((b) => b.personId === p.id && b.gain > 0))
     .sort((a, b) => a.deathDate.localeCompare(b.deathDate) || a.name.localeCompare(b.name));
 
-  const width = LEFT + days * DAY_WIDTH + RIGHT;
-  const xOf = (day: number) => LEFT + day * DAY_WIDTH;
+  const width = LEFT + days * dayWidth + RIGHT;
+  const xOf = (day: number) => LEFT + day * dayWidth;
 
   // Avatars that would overlap go on another lane, higher up.
   const laneEnds: number[] = [];
@@ -108,6 +196,7 @@ export function RaceChart(props: { state: GameResponse; onShowDeath(personId: nu
   });
   const lanes = Math.max(1, laneEnds.length);
   const top = lanes * LANE + 6;
+  const PLOT_HEIGHT = Math.max(MIN_PLOT_HEIGHT, bodyHeight - top - AXIS);
   const height = top + PLOT_HEIGHT + AXIS;
 
   const totals = new Map(players.map((p) => [p.playerId, 0]));
@@ -135,9 +224,19 @@ export function RaceChart(props: { state: GameResponse; onShowDeath(personId: nu
   if (overflow > 0) for (const e of ends) e.y -= overflow;
 
   return (
-    <figure class="chart race">
-      <figcaption>La course de l'année</figcaption>
-      <div class="race-body">
+    <figure class="chart race" style={frameHeight ? { height: `${frameHeight}px` } : undefined}>
+      <figcaption>
+        La course de l'année
+        <span class="race-zoom">
+          <button class="chip" aria-label="Dézoomer" disabled={dayWidth <= minWidth() + 0.01} onClick={() => zoom(dayWidth / 1.6)}>
+            −
+          </button>
+          <button class="chip" aria-label="Zoomer" disabled={dayWidth >= MAX_DAY_WIDTH} onClick={() => zoom(dayWidth * 1.6)}>
+            +
+          </button>
+        </span>
+      </figcaption>
+      <div class="race-body" ref={body}>
         <svg class="race-axis" width="34" height={height} aria-hidden="true">
           {yTicks.map((v) => (
             <text key={v} x="30" y={yOf(v) + 4} text-anchor="end">
@@ -162,6 +261,15 @@ export function RaceChart(props: { state: GameResponse; onShowDeath(personId: nu
                   </g>
                 );
               })}
+              {dayWidth >= 5 &&
+                MONTHS.map((name, m) => {
+                  const x = xOf(dayOfYear(`${year}-${String(m + 1).padStart(2, "0")}-15`, year));
+                  return (
+                    <text key={`${name}-15`} class="race-month" x={x + 3} y={height - 4}>
+                      15
+                    </text>
+                  );
+                })}
               {markers.map((m) => (
                 <line
                   key={m.person.id}
