@@ -1542,3 +1542,9 @@ button:disabled {
   height: 3px;
   border-radius: 2px;
 }
+.wiki-linked {
+  overflow: hidden;
+  margin: -4px 0 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

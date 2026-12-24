@@ -38,6 +38,8 @@ Sa cote reste calculée normalement et n'est figée que le 15 janvier, comme les
 ## People
 
 Un People a un nom, une date de naissance, un lien Wikipédia et éventuellement une date de décès.
+Pour l'ajouter, on le cherche par son nom (ou on colle son lien Wikipédia) et on choisit
+l'article parmi ceux trouvés : le nom et la date de naissance sont repris de Wikidata.
 
 - **Âge** : âge en années révolues à la date de référence.
 - **NecroScore** = (âge du People le plus âgé de la liste) − (âge du People) + 1.

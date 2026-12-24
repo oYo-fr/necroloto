@@ -2,9 +2,10 @@ import { useState } from "preact/hooks";
 import type { DeathPreview, WikiCandidate } from "../../src/shared/api";
 import { api, errorMessage } from "./api";
 import type { Actions } from "./app";
-import { Avatar, thumbnail } from "./avatar";
+import { Avatar } from "./avatar";
 import { fmtDate } from "./format";
 import { Portrait } from "./portrait";
+import { WikiCandidates } from "./wiki-candidates";
 import { openLink } from "./telegram";
 
 /**
@@ -110,27 +111,7 @@ function AnnounceDeathDialog(props: { actions: Actions; onClose(): void }) {
             {step.kind === "choose" && (
               <div class="notice-body">
                 <p class="hint">Plusieurs articles correspondent : lequel ?</p>
-                <ul class="candidates">
-                  {step.results.map((r) => (
-                    <li key={r.url}>
-                      <button disabled={busy} onClick={() => show(r.url, step.results)}>
-                        {r.image ? (
-                          <div class="avatar small">
-                            <img src={thumbnail(r.image, 120)} alt="" loading="lazy" />
-                          </div>
-                        ) : (
-                          <div class="small-avatar">
-                            <Avatar name={r.title} image={null} />
-                          </div>
-                        )}
-                        <span>
-                          <b>{r.title}</b>
-                          {r.description && <small>{r.description}</small>}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                <WikiCandidates results={step.results} busy={busy} onChoose={(r) => show(r.url, step.results)} />
               </div>
             )}
             <button class="link close" onClick={props.onClose}>

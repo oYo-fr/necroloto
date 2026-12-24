@@ -1,7 +1,8 @@
 import { useState } from "preact/hooks";
-import type { GameResponse, PersonView } from "../../src/shared/api";
+import type { GameResponse, PersonView, WikiCandidate } from "../../src/shared/api";
 import type { Actions } from "./app";
 import { api, errorMessage, type PersonForm } from "./api";
+import { WikiCandidates } from "./wiki-candidates";
 import { fmtDate, fmtDateTime, fmtOdds, fmtPoints } from "./format";
 import { available, StakeStepper } from "./stake";
 import { Avatar } from "./avatar";
@@ -192,16 +193,36 @@ function PersonEditor(props: {
     birthDate: initial?.birthDate ?? "",
     wikiUrl: initial?.wikiUrl ?? "",
   });
+  const [query, setQuery] = useState(initial?.name ?? "");
+  const [results, setResults] = useState<WikiCandidate[] | null>(null);
   const [lookup, setLookup] = useState<{ busy: boolean; message?: string }>({ busy: false });
   const update = (patch: Partial<PersonForm>) => setForm({ ...form, ...patch });
 
-  async function fillFromWikipedia() {
+  /** A name gives the matching articles to choose from; a link (or a single match), its People. */
+  async function search() {
     setLookup({ busy: true });
+    setResults(null);
     try {
-      const found = await api.lookup(form.wikiUrl.trim());
+      const found = (await api.search(query.trim())).results;
+      if (found.length === 0) return setLookup({ busy: false, message: "Aucun article Wikipédia trouvé." });
+      if (found.length === 1) return await choose(found[0]!);
+      setResults(found);
+      setLookup({ busy: false });
+    } catch (err) {
+      setLookup({ busy: false, message: errorMessage(err) });
+    }
+  }
+
+  /** Fills the form from the chosen article: Wikidata's name and birth date. */
+  async function choose(article: WikiCandidate) {
+    setLookup({ busy: true });
+    setResults(null);
+    try {
+      const found = await api.lookup(article.url);
+      setQuery(found.name || article.title || article.url);
       setForm({
-        ...form,
-        name: form.name || found.name || "",
+        wikiUrl: article.url,
+        name: found.name || article.title || form.name,
         birthDate: found.birthDate ?? form.birthDate,
       });
       setLookup({
@@ -225,20 +246,41 @@ function PersonEditor(props: {
   return (
     <form class="editor" onSubmit={submit}>
       <label>
-        Lien Wikipédia
+        Nom ou lien Wikipédia
         <div class="row">
           <input
-            type="url"
-            inputMode="url"
-            placeholder="https://fr.wikipedia.org/wiki/…"
-            value={form.wikiUrl}
-            onInput={(e) => update({ wikiUrl: e.currentTarget.value })}
+            type="search"
+            enterKeyHint="search"
+            placeholder="Jean Dupont, ou https://fr.wikipedia.org/wiki/…"
+            value={query}
+            onInput={(e) => {
+              const value = e.currentTarget.value;
+              setQuery(value);
+              // A link typed or pasted by hand is the article, even without a search; a name
+              // keeps the article linked until another one is chosen.
+              if (/^https?:\/\//.test(value.trim())) update({ wikiUrl: value.trim() });
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                if (query.trim()) void search();
+              }
+            }}
           />
-          <button type="button" disabled={!form.wikiUrl.trim() || lookup.busy} onClick={fillFromWikipedia}>
-            {lookup.busy ? "…" : "Remplir"}
+          <button type="button" disabled={!query.trim() || lookup.busy} onClick={search}>
+            {lookup.busy ? "…" : "Chercher"}
           </button>
         </div>
       </label>
+      {form.wikiUrl && !results && (
+        <p class="hint wiki-linked">📖 {readableUrl(form.wikiUrl)}</p>
+      )}
+      {results && (
+        <>
+          <p class="hint">Plusieurs articles correspondent : lequel ?</p>
+          <WikiCandidates results={results} busy={lookup.busy} onChoose={choose} />
+        </>
+      )}
       {lookup.message && <p class="hint">{lookup.message}</p>}
       <label>
         Nom
@@ -263,4 +305,14 @@ function PersonEditor(props: {
       </div>
     </form>
   );
+}
+
+/** A link without its scheme and with its accents, as people read it. */
+function readableUrl(url: string): string {
+  const bare = url.replace(/^https?:\/\//, "");
+  try {
+    return decodeURI(bare);
+  } catch {
+    return bare;
+  }
 }
