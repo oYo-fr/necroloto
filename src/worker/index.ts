@@ -3,6 +3,7 @@ import { webhookCallback } from "grammy";
 import { createApi } from "./api.js";
 import { createBot } from "./bot.js";
 import { sendCountdown, sendNewYear } from "./countdown.js";
+import { sendBetNews } from "./bet-news.js";
 import { checkDeaths } from "./cron.js";
 import { liveDeps, type Deps } from "./deps.js";
 import type { Env } from "./env.js";
@@ -52,7 +53,11 @@ export default {
     } else if (controller.cron === COUNTDOWN_CRON) {
       ctx.waitUntil(sendCountdown(env, liveDeps).then((n) => console.log(`Countdown sent to ${n} chats`)));
     } else {
-      ctx.waitUntil(checkDeaths(env, liveDeps).then((n) => console.log(`Deaths recorded: ${n}`)));
+      // Every minute: the bets to tell; every 15 minutes, the deaths.
+      ctx.waitUntil(sendBetNews(env, liveDeps).then((n) => n > 0 && console.log(`Bet news sent: ${n}`)));
+      if (new Date(controller.scheduledTime).getUTCMinutes() % 15 === 0) {
+        ctx.waitUntil(checkDeaths(env, liveDeps).then((n) => console.log(`Deaths recorded: ${n}`)));
+      }
     }
   },
 } satisfies ExportedHandler<Env>;

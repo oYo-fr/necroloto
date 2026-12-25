@@ -527,3 +527,41 @@ export async function listChatDeathNews(db: D1Database, chatId: number): Promise
   const { results } = await db.prepare("SELECT * FROM death_news WHERE chat_id = ?1").bind(chatId).all<DeathNewsRow>();
   return results;
 }
+
+/** A bet changed and not told in the group yet. */
+export interface PendingBetRow {
+  game_id: number;
+  user_id: number;
+  person_id: number;
+  old_stake: number;
+  changed_at: number;
+}
+
+/** Notes a bet change; the stake before the series of changes is kept. */
+export async function notePendingBet(
+  db: D1Database,
+  gameId: number,
+  userId: number,
+  personId: number,
+  oldStake: number,
+  at: number,
+) {
+  await db
+    .prepare(
+      `INSERT INTO pending_bets (game_id, user_id, person_id, old_stake, changed_at) VALUES (?1, ?2, ?3, ?4, ?5)
+       ON CONFLICT (game_id, user_id, person_id) DO UPDATE SET changed_at = ?5`,
+    )
+    .bind(gameId, userId, personId, oldStake, at)
+    .run();
+}
+
+/** Takes (reads and removes) the pending changes of players who have not changed a bet since `before`. */
+export async function takeSettledBets(db: D1Database, before: number): Promise<PendingBetRow[]> {
+  const settled = `(game_id, user_id) IN (
+    SELECT game_id, user_id FROM pending_bets GROUP BY game_id, user_id HAVING MAX(changed_at) <= ?1)`;
+  const [read] = await db.batch<PendingBetRow>([
+    db.prepare(`SELECT * FROM pending_bets WHERE ${settled} ORDER BY game_id, user_id, changed_at`).bind(before),
+    db.prepare(`DELETE FROM pending_bets WHERE ${settled}`).bind(before),
+  ]);
+  return read!.results;
+}

@@ -352,6 +352,9 @@ export function createApi(deps: Deps) {
     const check = canSetBet(db.gameConfig(g), c.var.today, row ? db.toPerson(row) : undefined, myBets, stake);
     if (!check.ok) return fail(c, check.error, check.error === "unknown_person" ? 404 : 409);
     await db.setBet(c.env.DB, g.id, c.var.user.id, displayName(c.var.user), personId, stake);
+    // Told in the group 5 minutes after the player's last change (see bet-news.ts).
+    const before = myBets.find((b) => b.personId === String(personId))?.stake ?? 0;
+    await db.notePendingBet(c.env.DB, g.id, c.var.user.id, personId, before, deps.now().getTime());
     return c.json(await gameState(c));
   });
 

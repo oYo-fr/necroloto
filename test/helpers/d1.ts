@@ -43,7 +43,8 @@ export function createTestD1(): D1Database {
       db.exec("BEGIN");
       try {
         const results = [];
-        for (const s of statements) results.push(await s.run());
+        // As D1: the rows of statements that return some (SELECT, RETURNING).
+        for (const s of statements) results.push(/^\s*SELECT|RETURNING/i.test(s.sql) ? await s.all() : await s.run());
         db.exec("COMMIT");
         return results;
       } catch (err) {

@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { verifyInitData } from "../src/worker/auth.js";
 import { sendCountdown, sendNewYear } from "../src/worker/countdown.js";
+import { sendBetNews } from "../src/worker/bet-news.js";
 import { checkDeaths } from "../src/worker/cron.js";
 import type { Deps, LinkButton } from "../src/worker/deps.js";
 import type { Env } from "../src/worker/env.js";
@@ -351,6 +352,44 @@ describe("worker", () => {
     expect((await announce(1, "https://fr.wikipedia.org/wiki/Doyenne")).status).toBe(200);
     expect(sent).toHaveLength(1);
     expect(sent[0]!.text).toContain("Personne ne l'avait celui-ci.");
+  });
+
+  it("tells a player's bets in the group 5 minutes after their last change, in one message", async () => {
+    const doyenne = await personWithBets(2027, "Doyenne", {});
+    const cadet = await personWithBets(2027, "Sans_photo", {});
+    const later = (minutes: number) => (now = new Date(now.getTime() + minutes * 60_000));
+    const bet = (user: number, id: number, stake: number) => call(user, "PUT", `/games/2027/bets/${id}`, { stake });
+
+    await bet(1, doyenne, 2);
+    later(4);
+    expect(await sendBetNews(env, deps)).toBe(0);
+    // Still changing: the 5 minutes start again.
+    await bet(1, doyenne, 5);
+    await bet(1, cadet, 3);
+    later(4);
+    expect(await sendBetNews(env, deps)).toBe(0);
+    later(1);
+    expect(await sendBetNews(env, deps)).toBe(1);
+    expect(sent[0]!.text).toBe(
+      ["🎯 <b>Joueur 1</b> a fait ses paris :", "• 5 💀 sur <b>Doyenne</b>", "• 3 💀 sur <b>Sans_photo</b>"].join("\n"),
+    );
+    // The picture of the People with the biggest stake, and a button to the Mini App.
+    expect(sent[0]!.image).toBe("https://fr.wikipedia.org/wiki/Doyenne.jpg");
+    expect(sent[0]!.button).toEqual({ text: "🎯 Voir les paris", url: `https://t.me/test_bot/app?startapp=${CHAT_ID}` });
+    expect(await sendBetNews(env, deps)).toBe(0);
+
+    // One change; a change undone tells nothing.
+    await bet(1, doyenne, 4);
+    await bet(2, cadet, 1);
+    await bet(2, cadet, 0);
+    later(5);
+    expect(await sendBetNews(env, deps)).toBe(1);
+    expect(sent[1]!.text).toBe("🎯 <b>Joueur 1</b> a misé 4 💀 sur <b>Doyenne</b> (au lieu de 5 💀).");
+    await bet(1, cadet, 0);
+    later(5);
+    await sendBetNews(env, deps);
+    expect(sent[2]!.text).toBe("🎯 <b>Joueur 1</b> a retiré sa mise sur <b>Sans_photo</b> (3 💀).");
+    expect(sent[2]!.image).toBeUndefined();
   });
 
   it("opens the window of a People who died during the game, announced or not", async () => {

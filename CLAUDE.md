@@ -68,6 +68,11 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
   zoomable (pincement, boutons − / +, Ctrl + molette) ; chaque décès qui a rapporté est marqué en haut (avatar du défunt, pointillés)
   et par un point sur les courbes ; les deux ouvrent la fenêtre du défunt
   (`GET /games/:year/people/:id/death`, construite depuis la partie s'il n'y a pas d'annonce).
+- Paris annoncés dans le groupe (25 décembre 2026) : 5 minutes après le dernier changement de
+  mise d'un joueur, un seul message résume ses changements (« 🎯 Machin a misé 5 💀 sur X »,
+  « (au lieu de 3 💀) », « a retiré sa mise »), avec la photo du People le plus misé en aperçu et un
+  bouton vers la Mini App. Une mise remise à sa valeur de départ n'est pas annoncée.
+  Table `pending_bets`, envoi par `sendBetNews` (`src/worker/bet-news.ts`).
 - Vérification à la demande : `POST /api/check` (une fois par minute au plus, table `runs`),
   bouton « Vérifier maintenant » de la fenêtre ouverte par l'entrée « Paramètres » du menu ⋮ (seule entrée qu'une Mini App
   peut y ajouter, libellé imposé par Telegram).
@@ -95,7 +100,8 @@ Les règles de calcul sont dans [docs/regles.md](docs/regles.md), qui fait réf�
 - **Cloudflare Workers** (offre gratuite) : un seul Worker sert le webhook du bot, l'API de
   la Mini App et les fichiers statiques de la Mini App, en HTTPS.
 - **Cloudflare D1** (SQLite) pour les données.
-- **Cron Trigger** toutes les 15 minutes pour détecter les décès via Wikidata (propriété P570).
+- **Cron Trigger** toutes les minutes : paris à annoncer, et toutes les 15 minutes les décès via
+  Wikidata (propriété P570).
 - **grammY** pour le bot, **Hono** pour l'API, **Vite** pour la Mini App.
 - Les requêtes de la Mini App sont authentifiées en vérifiant la signature `initData`
   fournie par Telegram.

@@ -100,3 +100,31 @@ export function countdownText(year: number, daysLeft: number, firstDay = daysLef
 export function newYearText(): string {
   return "Bonne année !\n<i>Profitez-en, car certains n'ont pas cette chance...</i>";
 }
+
+/** A bet as told in the group: the People and the stake before and after the changes. */
+export interface BetChange {
+  person: string;
+  oldStake: number;
+  stake: number;
+}
+
+const stakeText = (n: number) => `${formatPoints(n)} 💀`;
+
+function changeText(c: BetChange): string {
+  const person = `<b>${html(c.person)}</b>`;
+  if (c.stake === 0) return `a retiré sa mise sur ${person} (${stakeText(c.oldStake)})`;
+  const before = c.oldStake > 0 ? ` (au lieu de ${stakeText(c.oldStake)})` : "";
+  return `a misé ${stakeText(c.stake)} sur ${person}${before}`;
+}
+
+/** Five minutes after a player's last bet change: what they bet, in one message. */
+export function betNewsText(player: string, changes: BetChange[]): string {
+  const name = `<b>${html(player)}</b>`;
+  if (changes.length === 1) return `🎯 ${name} ${changeText(changes[0]!)}.`;
+  const item = (c: BetChange) => {
+    const person = `<b>${html(c.person)}</b>`;
+    if (c.stake === 0) return `• mise retirée sur ${person} (${stakeText(c.oldStake)})`;
+    return `• ${stakeText(c.stake)} sur ${person}${c.oldStake > 0 ? ` (au lieu de ${stakeText(c.oldStake)})` : ""}`;
+  };
+  return [`🎯 ${name} a fait ses paris :`, ...changes.map(item)].join("\n");
+}
